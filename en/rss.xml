@@ -1,0 +1,2011 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>dabuside</title><description>blog</description><link>https://dabuside.github.io/</link><language>en</language><item><title>How a Large Project with 10,000+ Strings Handles Internationalization</title><link>https://dabuside.github.io/en/posts/i18n_for_big_project/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/i18n_for_big_project/</guid><description>i18n for big project</description><pubDate>Sun, 11 Aug 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Introduction&lt;/h2&gt;
+&lt;p&gt;Internationalization is commonly abbreviated as &quot;i18n&quot; (18 is the number of letters between &quot;i&quot; and &quot;n&quot; in the English word &lt;em&gt;Internationalization&lt;/em&gt;). It refers to the practice of designing and developing applications so that localization for different countries/regions, languages, and cultures is straightforward.&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Here is how text in the project is translated for &lt;code&gt;i18n&lt;/code&gt;&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;ol&gt;
+&lt;li&gt;Wrap all text and punctuation inside the internationalization translation function, e.g. &lt;code&gt;const enableText = $i(&apos;启用&apos;)&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Use a &lt;code&gt;CLI&lt;/code&gt; tool that performs &lt;code&gt;AST&lt;/code&gt; parsing to extract all message strings wrapped by the translation function—in the example above, the text &lt;code&gt;启用&lt;/code&gt; is extracted.&lt;/li&gt;
+&lt;li&gt;Hand the extracted strings to translators to produce a &lt;code&gt;json&lt;/code&gt; lookup table, e.g. &lt;code&gt;const en_us = {&quot;启用&quot;: &quot;enable&quot;}&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;At runtime, the translation function converts each piece of text into the corresponding language based on the current locale.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;:::important
+The internationalization standard used in this article comes from &lt;a href=&quot;https://unicode-org.github.io/icu/userguide/format_parse/messages/&quot;&gt;ICU Message&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;Products such as Chrome, macOS, and iOS all adopt this standard.
+:::&lt;/p&gt;
+&lt;h2&gt;Coupling Between Message Strings and Code&lt;/h2&gt;
+&lt;p&gt;Early on, for coding convenience, we directly used &lt;strong&gt;Chinese keys&lt;/strong&gt; as the translation keys. The biggest problem with this approach is that updating copy requires rebuilding the project.&lt;/p&gt;
+&lt;p&gt;For example, suppose product wants to change the display name of a built-in policy from &lt;strong&gt;内置策略&lt;/strong&gt; (&quot;built-in policy&quot;) to &lt;strong&gt;默认策略&lt;/strong&gt; (&quot;default policy&quot;). That requires editing the source file from:&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;const policyName = $i(&apos;内置策略&apos;)&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;to&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;const policyName = $i(&apos;默认策略&apos;)&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;and then rebuilding the updated message package before releasing. This tightly couples the translation strings to the code.&lt;/p&gt;
+&lt;p&gt;To solve this, we adopted the ICU specification and decoupled message strings from code files by switching &lt;strong&gt;keys&lt;/strong&gt; from &lt;strong&gt;Chinese text&lt;/strong&gt; to &lt;strong&gt;IDs&lt;/strong&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;const policyName = $i(&apos;cloudproduct.moudlesA.pageA.default_policy_name&apos;)
+
+Message file
+cloudproduct.moudlesA.pageA.default_policy_name = 默认策略
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;However, the drawbacks of this approach are also quite obvious (lower day-to-day engineering efficiency, better collaboration efficiency between engineering and translation, and strong internationalization support):&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;When there are many pages, finding where a Chinese string is used in code is tedious—you can only search the message file first and then search the codebase for its ID.&lt;/li&gt;
+&lt;li&gt;There is no Chinese text in source files, so sometimes it is hard to tell what a piece of code is displaying just by reading it.&lt;/li&gt;
+&lt;li&gt;Developers have to come up with a meaningful, semantic key name for every single message string.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Singular and Plural&lt;/h2&gt;
+&lt;blockquote&gt;
+&lt;p&gt;What is the pluralization problem? Dynamic quantities introduce grammatical singular/plural forms across languages.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;English has relatively forgiving grammar, so singular and plural examples are straightforward:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;你的学生有1支新铅笔。&lt;/code&gt; ==&amp;gt; &lt;code&gt;Your student has 1 new pencil.&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;你的学生有2支新铅笔。&lt;/code&gt; ==&amp;gt; &lt;code&gt;Your student has 2 new pencils.&lt;/code&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Below is a French example (in Indo-European languages such as French, singular and plural nouns interact with grammatical gender, and modifying articles and adjectives must agree with both gender and number):&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;你的学生有1支新铅笔。&lt;/code&gt; ==&amp;gt; &lt;code&gt;Votre élève a un nouveau crayon.&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;你的学生有2支新铅笔。&lt;/code&gt; ==&amp;gt; &lt;code&gt;Votre élève a deux nouveaux crayons.&lt;/code&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Pluralized messages must use an internationally standardized text format. This syntax is &lt;a href=&quot;https://unicode-org.github.io/icu/userguide/format_parse/messages/&quot;&gt;ICU Message&lt;/a&gt;, maintained by the Unicode Consortium. It works across programming languages and follows the multilingual plural rules defined by &lt;a href=&quot;http://cldr.unicode.org/index&quot;&gt;CLDR&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;:::note
+According to CLDR plural rules, Chinese does not have singular/plural inflection.
+:::&lt;/p&gt;
+&lt;h3&gt;Single Variable&lt;/h3&gt;
+&lt;p&gt;Message string:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;select = &apos;select {count, plural, one {one message} other {# messages}}.&apos;,
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Template:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;{{ $i(&apos;select&apos;, { count: 0 }) }}&amp;lt;/p&amp;gt;
+&amp;lt;p&amp;gt;{{ $i(&apos;select&apos;, { count: 1 }) }}&amp;lt;/p&amp;gt;
+&amp;lt;p&amp;gt;{{ $i(&apos;select&apos;, { count: 2 }) }}&amp;lt;/p&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Output:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;select 0 messages.&amp;lt;/p&amp;gt;
+&amp;lt;p&amp;gt;select one message.&amp;lt;/p&amp;gt;
+&amp;lt;p&amp;gt;select 2 messages.&amp;lt;/p&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;Multiple Variables&lt;/h3&gt;
+&lt;p&gt;Multiple variables work essentially the same way as a single variable, with no real difference.&lt;/p&gt;
+&lt;p&gt;Message string:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;fruit =  
+      {name}, you have { numPears, plural, 
+        one {one pear} 
+        other {# pears}
+      }, I have { numApples, plural,
+        one {one apple} 
+        other {# apples}
+      }.
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Template:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;{{ $i(&apos;fruit&apos;, { name: &apos;Jack&apos;, numPears: 0, numApples: 0 }) }}&amp;lt;/p&amp;gt;
+&amp;lt;p&amp;gt;{{ $i(&apos;fruit&apos;, { name: &apos;Lucy&apos;, numPears: 1, numApples: 1 }) }}&amp;lt;/p&amp;gt;
+&amp;lt;p&amp;gt;{{ $i(&apos;fruit&apos;, { name: &apos;David&apos;, numPears: 2, numApples: 2 }) }}&amp;lt;/p&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Output:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;Jack, you have 0 pears, I have 0 apples.&amp;lt;/p&amp;gt;
+&amp;lt;p&amp;gt;Lucy, you have one pear, I have one apple.&amp;lt;/p&amp;gt;
+&amp;lt;p&amp;gt;David, you have 2 pears, I have 2 apples.&amp;lt;/p&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Context&lt;/h2&gt;
+&lt;h3&gt;Multiple Meanings for One Term&lt;/h3&gt;
+&lt;p&gt;:::note
+The same Chinese text can require different translations depending on context.
+:::&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;./enable.en.png&quot; alt=&quot;Action and status labels using the Chinese term for enable&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;In internationalization, polysemy often creates translation and comprehension challenges. For example, the Chinese word &quot;启用&quot; can translate into English as either &quot;enable&quot; or &quot;enabled&quot;, which convey different meanings:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;enable&lt;/code&gt;: as a verb, representing the action of turning something on—this corresponds to the action button in the operations column of the screenshot.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;enabled&lt;/code&gt;: as an adjective, representing the state of being turned on—this corresponds to the status column of the screenshot.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Therefore, accurately distinguishing the meaning of &quot;启用&quot; in different contexts and choosing the right translation helps users better understand and use product features.&lt;/p&gt;
+&lt;h3&gt;Reading Habits&lt;/h3&gt;
+&lt;p&gt;:::note
+In English typography, punctuation marks (such as half-width commas and periods) and numbers are followed by a space. In Chinese typography, punctuation marks (such as full-width commas and periods) are generally not followed by a space.
+:::&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Safety starts with understanding how developers collect and share your data. Data privacy and security practices may vary based on your use, region, and age. The developer provided this information and may update it over time.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;Without spaces after English punctuation, readability drops sharply:&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Safety starts with understanding how developers collect and share your data.Data privacy and security practices may vary based on your use,region,and age.The developer provided this information and may update it over time.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h2&gt;Escaping&lt;/h2&gt;
+&lt;p&gt;&lt;img src=&quot;google.png&quot; alt=&quot;Google mission statement with differently colored words&quot; /&gt;&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Screenshot taken from &lt;a href=&quot;https://about.google/&quot;&gt;google about&lt;/a&gt;&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;The sentence above needs to be internationalized, and the tricky part is that several words in the same sentence have different colors. There are a few ways to handle this.&lt;/p&gt;
+&lt;h3&gt;Concatenating Message Strings&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;
+    &amp;lt;span class=&quot;part1&quot;&amp;gt;{$i(&apos;part1&apos;)}&amp;lt;/span&amp;gt;
+    &amp;lt;span class=&quot;part2&quot;&amp;gt;{$i(&apos;part2&apos;)}&amp;lt;/span&amp;gt;
+    &amp;lt;span class=&quot;part3&quot;&amp;gt;{$i(&apos;part3&apos;)}&amp;lt;/span&amp;gt;
+    &amp;lt;span class=&quot;part3&quot;&amp;gt;{$i(&apos;part4&apos;)}&amp;lt;/span&amp;gt;
+    &amp;lt;span class=&quot;part3&quot;&amp;gt;{$i(&apos;part5&apos;)}&amp;lt;/span&amp;gt;
+    &amp;lt;span class=&quot;part3&quot;&amp;gt;{$i(&apos;part6&apos;)}&amp;lt;/span&amp;gt;
+    &amp;lt;span class=&quot;part3&quot;&amp;gt;{$i(&apos;part7&apos;)}&amp;lt;/span&amp;gt;
+    &amp;lt;span class=&quot;part3&quot;&amp;gt;{$i(&apos;part8&apos;)}&amp;lt;/span&amp;gt;
+&amp;lt;/p&amp;gt;
+
+// Message file
+part1 = Our mission is to
+part2 = organise
+part3 = the world’s
+part4 = information
+part5 = and make it
+part6 = universally accessible
+part7 = and
+part8 = useful.
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;This approach has several drawbacks:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;The fragments are disconnected from one another; each word may translate fine on its own, yet combining them into a sentence often produces grammatical errors.&lt;/li&gt;
+&lt;li&gt;Message maintainability is poor.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h3&gt;Embedding HTML in Message Strings&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;
+    { $i(&apos;about.google&apos;) }
+&amp;lt;/p&amp;gt;
+
+// Message file
+about.google = &amp;lt;span&amp;gt;Our mission is to&amp;lt;/span&amp;gt; &amp;lt;span style=&quot;color:red&quot;&amp;gt;organise&amp;lt;/span&amp;gt; &amp;lt;span&amp;gt;the world’s&amp;lt;/span&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;The drawbacks of this approach are even more glaring:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;If translators accidentally alter the &lt;code&gt;html&lt;/code&gt; markup during translation, rendering can easily break.&lt;/li&gt;
+&lt;li&gt;Including HTML in message strings introduces parsing, escaping, and XSS concerns.&lt;/li&gt;
+&lt;li&gt;Message maintainability is poor.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;&lt;img src=&quot;wecom.png&quot; alt=&quot;Improperly escaped characters in the English version of WeCom&quot; /&gt;&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Improperly handled escape characters in the English version of WeCom&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;h3&gt;Translation Interpolation&lt;/h3&gt;
+&lt;p&gt;To address the scenarios above, we built a translation interpolation component:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;i18n-intl key=&quot;about.google&quot; tag=&quot;p&quot;&amp;gt;
+    &amp;lt;template #part1&amp;gt;
+        &amp;lt;span class=&quot;part1&quot;&amp;gt;$i(&apos;part1&apos;)&amp;lt;/span&amp;gt;
+    &amp;lt;/template&amp;gt;
+
+    &amp;lt;template #part2&amp;gt;
+        &amp;lt;span class=&quot;part2&quot;&amp;gt;$i(&apos;part2&apos;)&amp;lt;/span&amp;gt;
+    &amp;lt;/template&amp;gt;
+
+    &amp;lt;template #part3&amp;gt;
+        &amp;lt;span class=&quot;part3&quot;&amp;gt;$i(&apos;part3&apos;)&amp;lt;/span&amp;gt;
+    &amp;lt;/template&amp;gt;
+
+    &amp;lt;template #part4&amp;gt;
+        &amp;lt;span class=&quot;part4&quot;&amp;gt;$i(&apos;part4&apos;)&amp;lt;/span&amp;gt;
+    &amp;lt;/template&amp;gt;
+
+    &amp;lt;template #part5&amp;gt;
+        &amp;lt;span class=&quot;part5&quot;&amp;gt;$i(&apos;part6&apos;)&amp;lt;/span&amp;gt;
+    &amp;lt;/template&amp;gt;
+
+    &amp;lt;template #part8&amp;gt;
+        &amp;lt;span class=&quot;part8&quot;&amp;gt;$i(&apos;part8&apos;)&amp;lt;/span&amp;gt;
+    &amp;lt;/template&amp;gt;
+&amp;lt;/i18n-intl&amp;gt;
+
+
+// Message file
+about.google = {part1}{part2}{part3}{part4}{part5}{part6}{part7}{part8}
+part1 = Our mission is to
+part2 = organise
+part3 = the world’s
+part4 = information
+part5 = and make it
+part6 = universally accessible
+part7 = and
+part8 = useful.
+&lt;/code&gt;&lt;/pre&gt;
+&lt;blockquote&gt;
+&lt;p&gt;The runtime result matches embedding HTML in message strings.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;ul&gt;
+&lt;li&gt;The fragments remain connected: individual translations work, full-sentence translations work, and maintainability is high.&lt;/li&gt;
+&lt;li&gt;No HTML appears inside message strings, so translators only need to focus on the content instead of presentation details.&lt;/li&gt;
+&lt;/ul&gt;
+</content:encoded></item><item><title>How Vue Files &quot;Run&quot; in the Browser</title><link>https://dabuside.github.io/en/posts/vue_compiler_template/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/vue_compiler_template/</guid><description>Vue compiler for templates</description><pubDate>Sun, 04 Aug 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Introduction&lt;/h2&gt;
+&lt;p&gt;In &lt;code&gt;Vue&lt;/code&gt; projects, &lt;code&gt;.vue&lt;/code&gt; files are the most common way to define components. They bundle HTML, CSS, and JavaScript into a single file, making development and maintenance much more convenient. However, browsers cannot understand &lt;code&gt;.vue&lt;/code&gt; files directly, so they must be compiled into standard &lt;code&gt;JavaScript&lt;/code&gt; before running in the browser. This post takes a deep look at &lt;code&gt;Vue.js&lt;/code&gt;&apos;s compilation pipeline and explains how a &lt;code&gt;.vue&lt;/code&gt; file gets transformed into executable &lt;code&gt;JavaScript&lt;/code&gt; code, helping you better understand how &lt;code&gt;Vue.js&lt;/code&gt; works under the hood.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;script setup&amp;gt;
+import { ref } from &apos;vue&apos;
+
+const msg = ref(&apos;Hello World!&apos;)
+&amp;lt;/script&amp;gt;
+
+&amp;lt;template&amp;gt;
+  &amp;lt;h1&amp;gt;{{ msg }}&amp;lt;/h1&amp;gt;
+  &amp;lt;input v-model=&quot;msg&quot; /&amp;gt;
+&amp;lt;/template&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Template Compilation Pipeline&lt;/h2&gt;
+&lt;p&gt;A compiler is simply a program that translates &quot;language A&quot; into &quot;language B&quot;. Language A is typically called the &lt;code&gt;source code&lt;/code&gt;, and language B is called the &lt;code&gt;object code&lt;/code&gt; or &lt;code&gt;target code&lt;/code&gt;. The process of translating source code into target code is called compilation (&lt;code&gt;compile&lt;/code&gt;).&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;./chart.en.png&quot; alt=&quot;Vue template compilation flowchart&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;As you can see, the target code of the &lt;code&gt;Vue.js&lt;/code&gt; template compiler is actually a &lt;strong&gt;render function&lt;/strong&gt;.
+More specifically:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;The &lt;code&gt;Vue.js&lt;/code&gt; template compiler first performs lexical analysis and syntax analysis on the template to produce a template &lt;code&gt;AST&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Next, it transforms (&lt;code&gt;transform&lt;/code&gt;) the template &lt;code&gt;AST&lt;/code&gt; into a &lt;code&gt;JavaScript AST&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Finally, it generates &lt;code&gt;JavaScript&lt;/code&gt; code—the render function—from the &lt;code&gt;JavaScript AST&lt;/code&gt;.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;In code, it looks like this:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;function compile(template: string): string {
+
+  const tokens = tokenlize(template);
+  const htmlAST = tokenToAST(tokens);
+  const jsAST = transform(tokens);
+  const renderFunctionCode = generate(jsAST);
+
+  return renderFunctionCode;
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Let&apos;s build a simple &lt;code&gt;compile&lt;/code&gt; function here.&lt;/p&gt;
+&lt;h2&gt;parse&lt;/h2&gt;
+&lt;h3&gt;tokenlize&lt;/h3&gt;
+&lt;p&gt;For example, suppose we have the following template:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;h1&amp;gt;Hello &amp;lt;span&amp;gt;World&amp;lt;/span&amp;gt;&amp;lt;/h1&amp;gt;&amp;lt;h2&amp;gt;hi&amp;lt;/h2&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;This template will be parsed into the following &lt;code&gt;tokens&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;[
+  { type: &apos;tagOpen&apos;, value: &apos;h1&apos; },
+  { type: &apos;text&apos;, value: &apos;Hello &apos; },
+  { type: &apos;tagOpen&apos;, value: &apos;span&apos; },
+  { type: &apos;text&apos;, value: &apos;World&apos; },
+  { type: &apos;tagEnd&apos;, value: &apos;span&apos; },
+  { type: &apos;tagEnd&apos;, value: &apos;h1&apos; },
+  { type: &apos;tagOpen&apos;, value: &apos;h2&apos; },
+  { type: &apos;text&apos;, value: &apos;hi&apos; },
+  { type: &apos;tagEnd&apos;, value: &apos;h2&apos; }
+]
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;So how is this implemented?&lt;/p&gt;
+&lt;p&gt;:::note
+A Finite State Machine (FSM), also known as a finite-state automaton, is an abstract computational model designed to study finite-memory computation and certain classes of languages. It has a finite number of states, each of which can transition to zero or more states depending on the input sequence.
+:::&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;./finate_state_machine.en.png&quot; alt=&quot;Finite state machine diagram&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;In short, an FSM has three defining characteristics:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;The total number of states is finite.&lt;/li&gt;
+&lt;li&gt;At any given moment, it is in only one state.&lt;/li&gt;
+&lt;li&gt;Under certain conditions, it transitions from one state to another.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Let&apos;s implement it. Since regular expression engines are essentially &lt;strong&gt;finite state machines&lt;/strong&gt;, this implementation avoids regular expressions altogether (it only handles a subset of states and transitions, not full HTML semantics).&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;function tokenizer(code: string) {
+  let state: State = State.init;
+  let chars: string[] = [];
+  const tokens: Token[] = [];
+  for (let i = 0; i &amp;lt; code.length; i++) {
+    const char = code[i];
+    switch (state) {
+      case State.init: {
+        if (char === &quot;&amp;lt;&quot;) {
+          state = State.tagOpen;
+        } else if (char) {
+          state = State.text;
+          chars.push(char);
+        }
+        break;
+      }
+      case State.tagOpen: {
+        if (char === &quot;/&quot;) {
+          state = State.tagEnd;
+        } else if (isAlpha(char)) {
+          chars.push(char);
+        } else if (char === &quot;&amp;gt;&quot;) {
+          tokens.push({
+            type: state,
+            value: chars.join(&quot;&quot;),
+          });
+          chars = [];
+          state = State.init;
+        }
+        break;
+      }
+      case State.tagEnd: {
+        if (isAlpha(char)) {
+          chars.push(char);
+        } else if (char === &quot;&amp;gt;&quot;) {
+          tokens.push({
+            type: state,
+            value: chars.join(&quot;&quot;),
+          });
+          chars = [];
+          state = State.init;
+        }
+        break;
+      }
+      case State.text: {
+        if (char === &quot;&amp;lt;&quot;) {
+          tokens.push({
+            type: &quot;text&quot;,
+            value: chars.join(&quot;&quot;),
+          });
+          chars = [];
+          state = State.tagOpen;
+        } else {
+          chars.push(char);
+        }
+        break;
+      }
+    }
+  }
+  return tokens;
+}
+
+function isAlpha(char: string) {
+  const charCode = char.charCodeAt(0);
+  return (
+    (charCode &amp;gt;= 65 &amp;amp;&amp;amp; charCode &amp;lt;= 90) || // Uppercase A-Z
+    (charCode &amp;gt;= 97 &amp;amp;&amp;amp; charCode &amp;lt;= 122) || // Lowercase a-z
+    (charCode &amp;gt;= 48 &amp;amp;&amp;amp; charCode &amp;lt;= 57) // Numbers 0-9
+  );
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;token to ast&lt;/h3&gt;
+&lt;p&gt;Once we have the &lt;code&gt;tokens&lt;/code&gt;, we still need to parse them into an &lt;code&gt;AST&lt;/code&gt; that mirrors the &lt;code&gt;html&lt;/code&gt; tree structure.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;function tokenToAst(tokens: Token[]): AstNode {
+  const root: AstNode = {
+    type: &quot;root&quot;,
+    children: [],
+  };
+  const elementStack = [root];
+  while (tokens.length) {
+    const token = tokens.shift()!;
+    if (token.type === State.tagOpen) {
+      const currentStack = elementStack[elementStack.length - 1]!;
+      const astNode = {
+        type: token.value,
+        children: [],
+      };
+      currentStack.children.push(astNode);
+      elementStack.push(astNode);
+    } else if (token.type === State.tagEnd) {
+      elementStack.pop()!;
+    } else if (token.type === State.text) {
+      const astNode = {
+        type: &quot;text&quot;,
+        children: [],
+        value: token.value,
+      };
+      const currentStack = elementStack[elementStack.length - 1]!;
+      currentStack.children.push(astNode);
+    }
+  }
+  return root;
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Passing the &lt;code&gt;tokens&lt;/code&gt; above as input produces the following result:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;{
+  type: &apos;root&apos;,
+  children: [
+    {
+      type: &apos;h1&apos;,
+      children: [
+        { type: &apos;text&apos;, children: [], value: &apos;Hello &apos; },
+        {
+          type: &apos;span&apos;,
+          children: [ { type: &apos;text&apos;, children: [], value: &apos;World&apos; } ]
+        }
+      ]
+    },
+    {
+      type: &apos;h2&apos;,
+      children: [ { type: &apos;text&apos;, children: [], value: &apos;hi&apos; } ]
+    }
+  ]
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;transform&lt;/h2&gt;
+&lt;p&gt;:::note
+This section is still under construction.
+:::&lt;/p&gt;
+&lt;p&gt;At its core, transformation converts the AST describing &lt;code&gt;html&lt;/code&gt; content into an &lt;code&gt;AST&lt;/code&gt; describing a &lt;code&gt;javascript&lt;/code&gt; render function.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;type Context = {
+  parent: AstNode | undefined;
+  index: number;
+  replaceNode: (node: AstNode) =&amp;gt; void;
+  patchNode: (node: Partial&amp;lt;AstNode&amp;gt;) =&amp;gt; void;
+};
+
+type VisitFn = (node: AstNode, ctx: Context) =&amp;gt; void;
+
+function transform(ast: AstNode, enterFn: VisitFn, exitFn: VisitFn): AstNode {
+  const nodes = [ast];
+
+  const exitFns: (() =&amp;gt; void)[] = [];
+
+  const rootContext = makeContext(undefined, 0);
+
+  enterFn(ast, rootContext);
+
+  while (nodes.length) {
+    const firstNode = nodes.shift()!;
+    firstNode.children.forEach((child, index) =&amp;gt; {
+      const context = makeContext(firstNode, index);
+      enterFn(child, context);
+      exitFns.push(() =&amp;gt; exitFn(child, context));
+      nodes.push(child);
+    });
+  }
+  exitFns.reverse().forEach((fn) =&amp;gt; fn());
+
+  exitFn(ast, rootContext);
+
+  return ast;
+}
+
+function makeContext(parent: AstNode | undefined, index: number) {
+  function replaceNode(node: AstNode) {
+    if (parent) {
+      parent.children[index] = node;
+    }
+  }
+  function patchNode(node: Partial&amp;lt;AstNode&amp;gt;) {
+    if (parent) {
+      parent.children[index] = Object.assign(parent.children[index], node);
+    }
+  }
+  const context = {
+    parent: parent,
+    index,
+    replaceNode,
+    patchNode,
+  };
+  return context;
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;generate&lt;/h2&gt;
+&lt;p&gt;The generation phase converts the &lt;code&gt;JavaSctipt AST&lt;/code&gt; into a &lt;code&gt;code&lt;/code&gt; string.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;function generate(ast: AstJs) {
+  function gen(node: AstJs): string {
+    switch (node.type) {
+      case &quot;ReturnStatement&quot;: {
+        return handleReturnStatement(node);
+      }
+      case &quot;FunctionDeclaration&quot;: {
+        return handleFunctionDeclaration(node);
+      }
+      case &quot;CallExpression&quot;: {
+        return handleCallExpression(node);
+      }
+      case &quot;Literal&quot;: {
+        return handleLiteral(node);
+      }
+      default: {
+        return &quot;&quot;;
+      }
+    }
+  }
+  return gen(ast);
+
+  function handleFunctionDeclaration(node: AstJs) {
+    return `
+    function ${node.name}() {
+      ${node.body?.map((innerNode) =&amp;gt; gen(innerNode)).join(&quot; &quot;)}
+    }
+    `;
+  }
+
+  function handleReturnStatement(node: AstJs) {
+    return `return ${node.body
+      ?.map((innerNode) =&amp;gt; gen(innerNode))
+      .join(&quot; &quot;)}`;
+  }
+
+  function handleCallExpression(node: AstJs) {
+    return `${node.name}(${node.arguments
+      ?.map((innerNode) =&amp;gt; gen(innerNode))
+      .join(&quot;,&quot;)})`;
+  }
+
+  function handleLiteral(node: AstJs) {
+    return `&apos;${node.value}&apos;`;
+  }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;References&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href=&quot;https://weread.qq.com/web/bookDetail/c5c32170813ab7177g0181ae&quot;&gt;Vue.js Design and Implementation (Chinese)&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://www.ruanyifeng.com/blog/2013/09/finite-state_machine_for_javascript.html&quot;&gt;JavaScript and Finite State Machines (Chinese)&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;
+</content:encoded></item><item><title>How Line Coverage Is Calculated in Unit Tests</title><link>https://dabuside.github.io/en/posts/code_coverage_calculation/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/code_coverage_calculation/</guid><pubDate>Tue, 30 Jul 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;What Is Line Coverage?&lt;/h2&gt;
+&lt;p&gt;&lt;img src=&quot;./coverage_example.png&quot; alt=&quot;Code coverage example&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Code coverage is a metric in software testing that describes the proportion and extent to which source code is executed by tests. The resulting percentage is commonly referred to as &lt;strong&gt;line coverage&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;It can be broken down into:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Statements&lt;/li&gt;
+&lt;li&gt;Branches&lt;/li&gt;
+&lt;li&gt;Functions&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The result shown above is the coverage report after executing &lt;code&gt;isEven(10)&lt;/code&gt;:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;isEven&lt;/code&gt; has two branches, and only the &lt;code&gt;num % 2 === 0&lt;/code&gt; branch is executed, so branch coverage is 50%.&lt;/li&gt;
+&lt;li&gt;There are two functions in total, &lt;code&gt;isEven&lt;/code&gt; and &lt;code&gt;isOdd&lt;/code&gt;, and only one of them is executed, so function coverage is 50%.&lt;/li&gt;
+&lt;li&gt;Out of 14 statements in total, 6 are executed, so statement coverage is 42% (different tools vary slightly in how they count statements—for instance, whether &lt;code&gt;{&lt;/code&gt; and &lt;code&gt;}&lt;/code&gt; brace blocks count as declarations).&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Source Code Instrumentation&lt;/h2&gt;
+&lt;p&gt;Most testing tools rely on &lt;code&gt;istanbul&lt;/code&gt; for source-code-instrumented coverage detection. Let&apos;s explore how &lt;code&gt;istanbul&lt;/code&gt; works under the hood.&lt;/p&gt;
+&lt;p&gt;Here is how the &lt;code&gt;istanbul&lt;/code&gt; website describes it:&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;&lt;code&gt;istanbul&lt;/code&gt; instruments your ES5 and ES2015+ JavaScript code with line counters so that you can track how well your unit tests exercise your codebase.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;Next, we&apos;ll use &lt;code&gt;babel-plugin-istanbul&lt;/code&gt; to inject counters into a snippet of code:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;import Babel from &quot;@babel/core&quot;;
+import babelPluginIstanbul from &quot;babel-plugin-istanbul&quot;;
+
+const output = Babel.transform(`
+export function isEven(num) {
+  if (num % 2 === 0) {
+    return true;
+  } else {
+    return false;
+  }
+}
+isEven(10);
+  `, {
+  plugins: [babelPluginIstanbul],
+  filename:  &apos;demo.js&apos;
+}).code;
+
+console.log(output);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Running the code above gives us the instrumented output (simplified for readability):&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;var coverageData = {
+  // Source block info for each statement, omitted here
+  statementMap: {
+    0: {
+      start: {
+        line: 2,
+        column: 2,
+      },
+      end: {
+        line: 6,
+        column: 3,
+      },
+    },
+  // ...
+  // Other loc info omitted
+  },
+  // 4 statements
+  s: {
+    0: 0,
+    1: 0,
+    2: 0,
+    3: 0,
+  },
+  // 1 function declaration
+  f: {
+    0: 0,
+  },
+  // 2 branches
+  b: {
+    0: [0, 0],
+  },
+};
+function isEven(num) {
+  coverageData.f[0]++;
+  coverageData.s[0]++;
+  if (num % 2 === 0) {
+    coverageData.b[0][0]++;
+    coverageData.s[1]++;
+    return true;
+  } else {
+    coverageData.b[0][1]++;
+    coverageData.s[2]++;
+    return false;
+  }
+}
+coverageData.s[3]++;
+isEven(10);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;As we can see, &lt;code&gt;s&lt;/code&gt;, &lt;code&gt;f&lt;/code&gt;, and &lt;code&gt;b&lt;/code&gt; in &lt;code&gt;coverageData&lt;/code&gt; correspond to &lt;code&gt;Statements&lt;/code&gt;, &lt;code&gt;Functions&lt;/code&gt;, and &lt;code&gt;Branches&lt;/code&gt; respectively.&lt;/p&gt;
+&lt;p&gt;In other words, through a &lt;code&gt;babel&lt;/code&gt; plugin, &lt;code&gt;istanbul&lt;/code&gt;:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Parses the source code into an &lt;code&gt;AST&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Traverses the &lt;code&gt;AST&lt;/code&gt; to find all function declaration, branch, and statement nodes, counts them, and initializes a &lt;code&gt;coverageData&lt;/code&gt; object with all counters set to 0.&lt;/li&gt;
+&lt;li&gt;Transforms the &lt;code&gt;AST&lt;/code&gt;:
+&lt;ol&gt;
+&lt;li&gt;Inserts a corresponding &lt;code&gt;Functions&lt;/code&gt; counter inside each function declaration node.&lt;/li&gt;
+&lt;li&gt;Inserts a corresponding &lt;code&gt;Branches&lt;/code&gt; counter inside each branch node.&lt;/li&gt;
+&lt;li&gt;Inserts a corresponding &lt;code&gt;Statements&lt;/code&gt; counter inside each statement node.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;/li&gt;
+&lt;li&gt;Serializes the &lt;code&gt;AST&lt;/code&gt; back into instrumented code.&lt;/li&gt;
+&lt;li&gt;Executes the instrumented code. Whenever execution reaches a point in the code, its corresponding counter is incremented; unexecuted blocks stay at 0.&lt;/li&gt;
+&lt;li&gt;Computes each coverage percentage by dividing the number of entries in &lt;code&gt;coverageData&lt;/code&gt; with a count of 1 or higher by the total number of counters.&lt;/li&gt;
+&lt;li&gt;Maps each statement&apos;s &lt;code&gt;loc&lt;/code&gt; position in the source code onto a visual coverage report.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h2&gt;V8 Bytecode Instrumentation&lt;/h2&gt;
+&lt;p&gt;Bytecode instrumentation works similarly to source code instrumentation, except the counters are inserted into the &lt;code&gt;native code&lt;/code&gt; binary produced when V8 compiles &lt;code&gt;javascript&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;./native_coverage.png&quot; alt=&quot;Native V8 coverage panel&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;The screenshot above shows coverage inspection when visiting &lt;code&gt;google.com&lt;/code&gt;. The &lt;code&gt;google.com&lt;/code&gt; homepage loads &lt;code&gt;5.3mb&lt;/code&gt; of &lt;code&gt;css&lt;/code&gt; and &lt;code&gt;javascript&lt;/code&gt; assets in total, of which &lt;code&gt;2.5mb&lt;/code&gt; is actually executed.&lt;/p&gt;
+&lt;p&gt;Notice that bytecode instrumentation has broader reach than source instrumentation: in addition to &lt;code&gt;javascript&lt;/code&gt;, it can also track &lt;code&gt;css&lt;/code&gt;.&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;You can open the Coverage panel shown above via F12 DevTools -&amp;gt; three-dot menu in the top right -&amp;gt; More tools -&amp;gt; Coverage.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;V8 exposes APIs for manually triggering &lt;code&gt;JavaScript&lt;/code&gt; bytecode coverage collection:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;Profiler.startPreciseCoverage()&lt;/code&gt; enables coverage collection, with optional call counts (vs. binary coverage) and block-level granularity (vs. function-level granularity).&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;Profiler.stopPreciseCoverage()&lt;/code&gt; disables collection and frees the associated data structures.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;Profiler.takePreciseCoverage()&lt;/code&gt; returns the collected coverage data as a list of source ranges paired with execution counts.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;These steps yield a &lt;code&gt;json&lt;/code&gt; result. Passing it to &lt;code&gt;v8-to-istanbul&lt;/code&gt; converts it into the same data format used by &lt;code&gt;istanbul&lt;/code&gt; source instrumentation, allowing both approaches to share the same UI for displaying reports.&lt;/p&gt;
+&lt;p&gt;Reference implementation of V8 bytecode instrumentation — excerpted from &lt;code&gt;@vitest/coverage-v8&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;import inspector from &apos;node:inspector&apos;;
+import { provider } from &apos;std-env&apos;;
+
+const session = new inspector.Session();
+function startCoverage() {
+  session.connect();
+  session.post(&quot;Profiler.enable&quot;);
+  session.post(&quot;Profiler.startPreciseCoverage&quot;, {
+    callCount: true,
+    detailed: true
+  });
+}
+async function takeCoverage() {
+  return new Promise((resolve, reject) =&amp;gt; {
+    session.post(&quot;Profiler.takePreciseCoverage&quot;, async (error, coverage) =&amp;gt; {
+      if (error) {
+        return reject(error);
+      }
+      const result = coverage.result.filter(filterResult);
+      resolve({ result });
+    });
+  });
+}
+function stopCoverage() {
+  session.post(&quot;Profiler.stopPreciseCoverage&quot;);
+  session.post(&quot;Profiler.disable&quot;);
+  session.disconnect();
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Special Syntax&lt;/h2&gt;
+&lt;p&gt;In real-world applications, many branches are never executed because they only exist as defensive fallbacks. Counting those as uncovered can feel unreasonable.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;function getGenderChinese(gender){
+   if(gender === &apos;male&apos;){
+      return &apos;男&apos;
+   }
+   if(gender === &apos;female&apos;){
+      return &apos;女&apos;
+   }
+   // Assuming all data only ever has the two genders above, this return statement will never execute
+   // Line coverage will report this statement as uncovered
+   return &apos;未知&apos;
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Both &lt;code&gt;istanbul&lt;/code&gt; and &lt;code&gt;v8&lt;/code&gt; provide comment directives to exclude specific code from coverage checks:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;/* istanbul ignore if */
+/* v8 ignore next */
+/* v8 ignore next 3 */
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;However, these comment directives do not work out of the box in &lt;code&gt;vitest&lt;/code&gt;. That is because &lt;code&gt;vitest&lt;/code&gt; uses &lt;code&gt;esbuild&lt;/code&gt; to transpile &lt;code&gt;ts&lt;/code&gt; into &lt;code&gt;js&lt;/code&gt; before instrumenting it, and &lt;code&gt;esbuild&lt;/code&gt; strips comments during transpilation—causing the &lt;code&gt;ignore&lt;/code&gt; directives to be lost. Furthermore, &lt;code&gt;esbuild&lt;/code&gt; does not plan to support them in the future (&lt;a href=&quot;https://github.com/evanw/esbuild/issues/516&quot;&gt;issue&lt;/a&gt;).&lt;/p&gt;
+&lt;p&gt;The only workaround is to add the &lt;code&gt;@preserve&lt;/code&gt; tag—&lt;code&gt;/* istanbul ignore file -- @preserve */&lt;/code&gt;—so that &lt;code&gt;esbuild&lt;/code&gt; keeps the comment. The obvious downside is that the comment ends up in the final bundle.&lt;/p&gt;
+&lt;h2&gt;References&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;https://istanbul.js.org/&lt;/li&gt;
+&lt;li&gt;https://v8.dev/blog/javascript-code-coverage&lt;/li&gt;
+&lt;li&gt;https://chromedevtools.github.io/devtools-protocol/tot/Profiler/#method-startPreciseCoverage&lt;/li&gt;
+&lt;/ul&gt;
+</content:encoded></item><item><title>Generating Code from Design Files</title><link>https://dabuside.github.io/en/posts/design_to_code/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/design_to_code/</guid><description>design to code</description><pubDate>Sat, 20 Jul 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Introduction&lt;/h2&gt;
+&lt;p&gt;Recently, our team built a tool that generates code from design files. With a single click, it converts designs from the &lt;a href=&quot;https://mastergo.com/&quot;&gt;MasterGo&lt;/a&gt; platform into usable code. When we talked with MasterGo&apos;s developers, they even said our tool worked better than their own D2C feature, haha.&lt;/p&gt;
+&lt;p&gt;The overall workflow looks like this:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;The user opens a design file, selects a node, clicks the browser extension, and chooses code generation.&lt;/li&gt;
+&lt;li&gt;The browser extension calls the design platform&apos;s API to retrieve the selected node data and sends it to the server.&lt;/li&gt;
+&lt;li&gt;Based on the node data and visual features, the server processes it into an initial element-info tree and returns a URL to the browser extension.&lt;/li&gt;
+&lt;li&gt;The browser extension opens the URL, the user fixes any misidentified node names, hierarchies, or props, and sends the final element-info tree back to the server.&lt;/li&gt;
+&lt;li&gt;The server generates and returns the code snippets from the final element-info tree.&lt;/li&gt;
+&lt;li&gt;The &lt;code&gt;monaco-editor&lt;/code&gt; component displays the final code, and the &lt;code&gt;vue-repl&lt;/code&gt; component shows a live preview of the running code.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;This article explains how we turn element information into usable frontend code.&lt;/p&gt;
+&lt;h2&gt;Understanding the Requirements&lt;/h2&gt;
+&lt;p&gt;Our company&apos;s business focuses mainly on B2B scenarios, where almost every page requires long-term maintenance. As a result, the generated code needs to closely match the coding style of our projects.&lt;/p&gt;
+&lt;p&gt;However, for the exact same design file—even a simple modal—the final code differs dramatically depending on the coding style and component library:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;simple_modal.en.png&quot; alt=&quot;simple modal&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;Vue Class Component Style&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;template&amp;gt;
+    &amp;lt;sf-form class=&quot;modal-form&quot; ref=&quot;form&quot; label-width=&quot;auto&quot; input-width=&quot;auto&quot;&amp;gt;
+        &amp;lt;sf-form-item tip-text=&quot;&quot; :label-text=&quot;$i(&apos;标签名称&apos;)&quot;&amp;gt;
+            &amp;lt;sf-input
+                :input-width=&quot;326&quot;
+                :placeholder=&quot;$i(&apos;请输入模板名称&apos;)&quot;
+                name=&quot;value&quot;
+                v-model=&quot;form.tagName&quot;
+                v-model.number=&quot;value&quot;
+            &amp;gt;&amp;lt;/sf-input&amp;gt;
+        &amp;lt;/sf-form-item&amp;gt;
+        &amp;lt;sf-form-item tip-text=&quot;&quot; :label-text=&quot;$i(&apos;自定义名称&apos;)&quot;&amp;gt;
+            &amp;lt;sf-input
+                :input-width=&quot;326&quot;
+                :placeholder=&quot;$i(&apos;请输入描述（选填）&apos;)&quot;
+                name=&quot;value&quot;
+                v-model=&quot;form.customName&quot;
+                v-model.number=&quot;value&quot;
+            &amp;gt;&amp;lt;/sf-input&amp;gt;
+        &amp;lt;/sf-form-item&amp;gt;
+        &amp;lt;sf-form-item tip-text=&quot;&quot; :label-text=&quot;$i(&apos;启用标签&apos;)&quot;&amp;gt;
+            &amp;lt;div class=&quot;ccode_alignItem__center ccode_justify__end form-formItem__toolbar&quot;&amp;gt;
+                &amp;lt;div class=&quot;form-formItem__toolbar--round&quot;&amp;gt;&amp;lt;/div&amp;gt;
+            &amp;lt;/div&amp;gt;
+        &amp;lt;/sf-form-item&amp;gt;
+    &amp;lt;/sf-form&amp;gt;
+&amp;lt;/template&amp;gt;
+&amp;lt;script lang=&quot;ts&quot;&amp;gt;
+import { Vue, Component, Mixins } from &apos;vue-property-decorator&apos;;
+import { $i } from &apos;mss/i18n&apos;;
+import FormMixin from &apos;module/mod-common/form/index&apos;;
+
+@Component
+export default class MyComponent extends Mixins(FormMixin) {
+    value = 1;
+
+    private form = { tagName: &apos;&apos;, customName: &apos;&apos; };
+}
+&amp;lt;/script&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;&lt;code&gt;defineComponent&lt;/code&gt; Style&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;template&amp;gt;
+    &amp;lt;div class=&quot;pageContainer&quot;&amp;gt;
+        &amp;lt;IxHeader&amp;gt;
+            &amp;lt;IxRow justify=&quot;space-between&quot; align=&quot;center&quot; :wrap=&quot;false&quot; class=&quot;header-row&quot;&amp;gt;
+                &amp;lt;IxCol class=&quot;row-col&quot;&amp;gt;
+                    &amp;lt;span class=&quot;row-col&quot;&amp;gt;
+                        {{ $i(&apos;production.module.add_search_condition&apos;) }}
+                    &amp;lt;/span&amp;gt;
+                &amp;lt;/IxCol&amp;gt;
+                &amp;lt;IxCol flex=&quot;30px&quot; class=&quot;comp-image&quot;&amp;gt;&amp;lt;/IxCol&amp;gt;
+            &amp;lt;/IxRow&amp;gt;
+        &amp;lt;/IxHeader&amp;gt;
+        &amp;lt;IxSpace :wrap=&quot;false&quot; vertical :size=&quot;44&quot; align=&quot;center&quot; class=&quot;space-content&quot;&amp;gt;
+            &amp;lt;IxForm :colonless=&quot;false&quot; :labelCol=&quot;6&quot; class=&quot;space-form&quot; :control=&quot;formGroup&quot;&amp;gt;
+                &amp;lt;IxFormItem :label=&quot;$i(&apos;production.module.label_name&apos;)&quot;&amp;gt;
+                    &amp;lt;IxInput :placeholder=&quot;$i(&apos;production.module.enter_template_name&apos;)&quot; control=&quot;tagName&quot;&amp;gt;&amp;lt;/IxInput&amp;gt;
+                &amp;lt;/IxFormItem&amp;gt;
+                &amp;lt;IxFormItem :label=&quot;$i(&apos;production.module.custom_name&apos;)&quot;&amp;gt;
+                    &amp;lt;IxInput
+                        :placeholder=&quot;$i(&apos;production.module.enter_description_optional&apos;)&quot;
+                        control=&quot;customName&quot;
+                    &amp;gt;&amp;lt;/IxInput&amp;gt;
+                &amp;lt;/IxFormItem&amp;gt;
+                &amp;lt;IxFormItem :label=&quot;$i(&apos;production.module.enable_label&apos;)&quot;&amp;gt;
+                    &amp;lt;div class=&quot;ccode_alignItem__center ccode_justify__end form-formItem__toolbar&quot;&amp;gt;
+                        &amp;lt;div class=&quot;form-formItem__toolbar--round&quot;&amp;gt;&amp;lt;/div&amp;gt;
+                    &amp;lt;/div&amp;gt;
+                &amp;lt;/IxFormItem&amp;gt;
+            &amp;lt;/IxForm&amp;gt;
+            &amp;lt;IxSpace :wrap=&quot;false&quot; block justify=&quot;end&quot; class=&quot;space-space&quot;&amp;gt;
+                &amp;lt;IxButton size=&quot;md&quot;&amp;gt;
+                    {{ $i(&apos;global.ok.button&apos;) }}
+                &amp;lt;/IxButton&amp;gt;
+                &amp;lt;IxButton size=&quot;md&quot;&amp;gt;
+                    {{ $i(&apos;global.cancel.button&apos;) }}
+                &amp;lt;/IxButton&amp;gt;
+            &amp;lt;/IxSpace&amp;gt;
+        &amp;lt;/IxSpace&amp;gt;
+    &amp;lt;/div&amp;gt;
+&amp;lt;/template&amp;gt;
+
+&amp;lt;script lang=&quot;ts&quot;&amp;gt;
+import { name } from &apos;appLib/utils/validations/regexpIdux/name&apos;;
+import { Validators, useFormGroup } from &apos;@idux-vue2/cdk/forms&apos;;
+import { defineComponent } from &apos;@vue/composition-api&apos;;
+
+export interface FormGroupType {
+    tagName: string;
+    customName: string;
+}
+
+export default defineComponent({
+    setup(props, ctx) {
+        const { maxLength } = Validators;
+
+        const formGroup = useFormGroup&amp;lt;FormGroupType&amp;gt;({
+            tagName: [&apos;&apos;, [name, maxLength(95)]],
+            customName: [&apos;&apos;, maxLength(95)],
+        });
+
+        return {
+            state,
+            formGroup,
+        };
+    },
+});
+&amp;lt;/script&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;Vue &lt;code&gt;&amp;lt;script setup&amp;gt;&lt;/code&gt; Style&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;template&amp;gt;
+    &amp;lt;div&amp;gt;
+        &amp;lt;IxHeader&amp;gt;
+            &amp;lt;IxRow justify=&quot;space-between&quot; align=&quot;center&quot; :wrap=&quot;false&quot;&amp;gt;
+                &amp;lt;IxCol&amp;gt;
+                    &amp;lt;span&amp;gt; 新增检索条件 &amp;lt;/span&amp;gt;
+                &amp;lt;/IxCol&amp;gt;
+                &amp;lt;IxCol flex=&quot;30px&quot;&amp;gt;&amp;lt;/IxCol&amp;gt;
+            &amp;lt;/IxRow&amp;gt;
+        &amp;lt;/IxHeader&amp;gt;
+        &amp;lt;IxSpace :wrap=&quot;false&quot; vertical :size=&quot;44&quot; align=&quot;center&quot;&amp;gt;
+            &amp;lt;IxForm :colonless=&quot;false&quot; :labelCol=&quot;6&quot; :control=&quot;formGroup&quot;&amp;gt;
+                &amp;lt;IxFormItem label=&quot;标签名称&quot;&amp;gt;
+                    &amp;lt;IxInput placeholder=&quot;请输入模板名称&quot; control=&quot;tagName&quot;&amp;gt;&amp;lt;/IxInput&amp;gt;
+                &amp;lt;/IxFormItem&amp;gt;
+                &amp;lt;IxFormItem label=&quot;自定义名称&quot;&amp;gt;
+                    &amp;lt;IxInput placeholder=&quot;请输入描述（选填）&quot; control=&quot;customName&quot;&amp;gt;&amp;lt;/IxInput&amp;gt;
+                &amp;lt;/IxFormItem&amp;gt;
+                &amp;lt;IxFormItem label=&quot;启用标签&quot;&amp;gt;
+                    &amp;lt;div&amp;gt;
+                        &amp;lt;div&amp;gt;&amp;lt;/div&amp;gt;
+                    &amp;lt;/div&amp;gt;
+                &amp;lt;/IxFormItem&amp;gt;
+            &amp;lt;/IxForm&amp;gt;
+            &amp;lt;IxSpace :wrap=&quot;false&quot; block justify=&quot;end&quot;&amp;gt;
+                &amp;lt;IxButton size=&quot;md&quot;&amp;gt; 确定 &amp;lt;/IxButton&amp;gt;
+                &amp;lt;IxButton size=&quot;md&quot;&amp;gt; 取消 &amp;lt;/IxButton&amp;gt;
+            &amp;lt;/IxSpace&amp;gt;
+        &amp;lt;/IxSpace&amp;gt;
+    &amp;lt;/div&amp;gt;
+&amp;lt;/template&amp;gt;
+
+&amp;lt;script lang=&quot;ts&quot; setup&amp;gt;
+import { Validators, useFormGroup } from &apos;@idux/cdk/forms&apos;;
+
+export interface FormGroup {
+    tagName: string;
+    customName: string;
+}
+
+const formGroup = useFormGroup&amp;lt;FormGroup&amp;gt;({
+    tagName: [&apos;&apos;, Validators.maxLength(95)],
+    customName: [&apos;&apos;, Validators.maxLength(95)],
+});
+&amp;lt;/script&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;Upstream Input&lt;/h3&gt;
+&lt;p&gt;Take the simplest example, such as this input field:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;schema.en.png&quot; alt=&quot;schema&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;After scanning, we get a &lt;code&gt;VNode&lt;/code&gt;-like &lt;code&gt;schema&lt;/code&gt; as follows:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;{
+    &quot;component&quot;: &quot;IxForm&quot;,
+    &quot;props&quot;: {
+        &quot;labelCol&quot;: 4,
+    },
+    &quot;children&quot;: [
+        {
+            &quot;component&quot;: &quot;IxFormItem&quot;,
+            &quot;props&quot;: {
+                &quot;label&quot;: {
+                    &quot;type&quot;: &quot;i18n&quot;,
+                    &quot;key&quot;: &quot;i18n_key.platform_name&quot;,
+                    &quot;value&quot;: &quot;平台名称&quot;,
+                },
+                &quot;colonless&quot;: false,
+            },
+            &quot;children&quot;: [
+                {
+                    &quot;component&quot;: &quot;IxInput&quot;,
+                    &quot;props&quot;: {
+                        &quot;placeholder&quot;: {
+                            &quot;type&quot;: &quot;i18n&quot;,
+                            &quot;key&quot;: &quot;i18n_key.input_placeholder&quot;,
+                            &quot;value&quot;: &quot;请输入平台名称&quot;,
+                        },
+                    },
+                    &quot;slots&quot;: {
+                        &quot;suffix&quot;: [
+                            {
+                                &quot;component&quot;: &quot;IxIcon&quot;,
+                                &quot;props&quot;: {
+                                    &quot;name&quot;: &quot;info-circle&quot;
+                                }
+                            },
+                        ],
+                    },
+                }
+            ]
+        }
+    ]
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Introduction to Babel&lt;/h2&gt;
+&lt;p&gt;Babel is a JavaScript compiler primarily used to transform modern JavaScript code (such as ES6, ES7, etc.) into JavaScript compatible with older browsers and environments. Its workflow consists of the following steps:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;Parsing&lt;/strong&gt;:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Lexical Analysis&lt;/strong&gt;: Converts the input code string into a sequence of tokens, where each token represents a minimal syntactic element such as a keyword, identifier, or operator.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Syntax Analysis&lt;/strong&gt;: Converts the token sequence into an Abstract Syntax Tree (AST), a tree structure representing the syntactic structure of the code.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;Transformation&lt;/strong&gt;:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Traversing and modifying the AST&lt;/strong&gt;: Traverses the AST and modifies it as needed. This stage executes various transform plugins, each responsible for a specific transformation—for example, converting arrow functions to regular functions or class syntax to constructor functions.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;&lt;strong&gt;Generation&lt;/strong&gt;:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Code Generation&lt;/strong&gt;: Converts the modified AST back into a code string and generates a source map so that the transformed code can be mapped back to the original source during debugging.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h3&gt;Babel Workflow Diagram&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt; +--------------+       +--------------+       +--------------+
+ |              |       |              |       |              |
+ |   Source     |       |   AST        |       |   Transformed|
+ |   Code       | ----&amp;gt; |   Generation | ----&amp;gt; |   AST        |
+ |              |       |              |       |              |
+ +--------------+       +--------------+       +--------------+
+                                |
+                                |
+                                V
+                        +--------------+
+                        |              |
+                        |   Code       |
+                        |   Generation |
+                        |              |
+                        +--------------+
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Generating Code with a Babel-Inspired Pipeline&lt;/h2&gt;
+&lt;p&gt;The tool we are building is very similar to &lt;code&gt;babel&lt;/code&gt;:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;babel&lt;/code&gt; transforms one language into another target language.&lt;/li&gt;
+&lt;li&gt;Design-to-code transforms a design-file language into real application code.&lt;/li&gt;
+&lt;li&gt;Both &lt;code&gt;babel&lt;/code&gt; and design-to-code need to support loading plugins to define transformation pipelines, specifying a compilation &lt;code&gt;target&lt;/code&gt;, and generating arbitrary target-language code.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Since the upstream input is already an AST, we do not need a parsing stage.&lt;/p&gt;
+&lt;p&gt;We designed a mechanism where plugins can modify node information inside callback hooks while traversing each node, and append code to designated blocks as strings:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;gencode.png&quot; alt=&quot;gencode&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;Node Traversal (AST Transformation)&lt;/h3&gt;
+&lt;p&gt;We traverse every AST node in the &lt;code&gt;schema&lt;/code&gt;. During traversal, we bind different props and events to each node, and map components to different component names depending on the target component library.&lt;/p&gt;
+&lt;p&gt;The traversal rules are modeled after &lt;a href=&quot;https://github.com/babel/babel/tree/main/packages/babel-traverse&quot;&gt;@babel/traverse&lt;/a&gt;, and the callback style follows &lt;code&gt;babel&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;At the same time, nodes can be removed, moved, added, or modified during traversal, and &lt;strong&gt;the traverser guarantees that each node is visited exactly once&lt;/strong&gt;.&lt;/p&gt;
+&lt;h3&gt;Code Generation&lt;/h3&gt;
+&lt;h4&gt;Vue Template&lt;/h4&gt;
+&lt;p&gt;There is a 1:1 correspondence between &lt;code&gt;schema&lt;/code&gt; nodes and &lt;code&gt;html&lt;/code&gt; nodes. With the open-source tool &lt;a href=&quot;https://github.com/posthtml/posthtml&quot;&gt;posthtml&lt;/a&gt;, we only need to handle a light format conversion to serialize the tree directly into an &lt;code&gt;html&lt;/code&gt; string:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;template&amp;gt;
+   {{ posthtml(schemaToHtmlTag(schema)) }}
+&amp;lt;/template&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;Vue Script&lt;/h4&gt;
+&lt;p&gt;For each file, we can define a set of file blocks. For example, for a &lt;code&gt;defineComponent&lt;/code&gt;-style &lt;code&gt;vue script&lt;/code&gt;, we define the four blocks shown below. Inside the traversal hooks defined by a plugin, code can be appended to these blocks &lt;strong&gt;as strings&lt;/strong&gt;. Alternatively, metadata can be stored in the global &lt;code&gt;Context&lt;/code&gt;, and once traversal finishes, serialized &lt;strong&gt;as strings&lt;/strong&gt; and added to these blocks all at once to complete code generation.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;block.png&quot; alt=&quot;block&quot; /&gt;&lt;/p&gt;
+&lt;h4&gt;Other Files&lt;/h4&gt;
+&lt;p&gt;Files such as &lt;code&gt;ts&lt;/code&gt;, &lt;code&gt;i18n.yml&lt;/code&gt;, and &lt;code&gt;css&lt;/code&gt; are handled in the exact same way as &lt;code&gt;vue script&lt;/code&gt; above.&lt;/p&gt;
+&lt;h3&gt;Writing a Plugin&lt;/h3&gt;
+&lt;pre&gt;&lt;code&gt;import { type GenCodePlugin, type VueHelper } from &apos;gencode-transform&apos;;
+
+function formPlugin(): GenCodePlugin {
+    return {
+
+        // Convention: each plugin has a unique name
+        name: &apos;gcode-plugin-form&apos;,
+        resolve(mod, ctx) {
+
+            // This plugin only processes vue modules
+            if (mod.ext !== &apos;vue&apos; || !mod.schema) {
+                return;
+            }
+
+            // Get the helper for code generation
+            const helper = ctx.getHelper&amp;lt;VueHelper&amp;gt;(mod);
+
+            // Traverse the schema
+            ctx.traverse(mod.schema, {
+
+                /**
+                 * Collect used components, such as IxForm, etc.;
+                 * Add them to the helper&apos;s importer to generate import statements, e.g.:
+                 *
+                 * import { IxForm, IxFormItem } from &apos;@idux-vue2&apos;;
+                 */
+                enter(path) {
+                    if (/^Ix.+/.test(path.type)) {
+                        helper.options.components.add(path.type);
+                        helper.importer.add({
+                            imported: path.type,
+                            from: &apos;@idux-vue2&apos;,
+                        });
+                    }
+                },
+
+                /**
+                 * Collect i18n info to generate the i18n entries file
+                 */
+                exit(path) {
+                    const props = path.schema.props ?? {};
+                    const rawProps = path.raw?.props ?? props;
+                    Object.keys(props)?.forEach(propKey =&amp;gt; {
+                        if (props[propKey]?.type === &apos;i18n&apos;) {
+                            ctx.i18n.add(
+                                rawProps[propKey].key,
+                                rawProps[propKey].value,
+                            );
+                            path.propsBind(propKey, `$i(&apos;${props[propKey].key}&apos;)`);
+                        }
+                    });
+                },
+
+                // Specifically visit the IxForm component and set its class name
+                IxForm(path) {
+                    // path.schema.props.class = &apos;wrapper&apos;;
+                    path.propsSet(&apos;class&apos;, &apos;wrapper&apos;);
+                },
+            });
+
+            // Generate setup code
+            helper.setup = true;
+
+            // Write simple style code
+            helper.style.lang = &apos;css&apos;;
+            helper.style.code = `
+                .wrapper {
+                    height: 100%;
+                }
+            `;
+        },
+    };
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;Example Output&lt;/h3&gt;
+&lt;p&gt;With the schema and plugin above, we get the following result:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;[
+    {
+        &quot;ext&quot;: &quot;vue&quot;,
+        &quot;filename&quot;: &quot;index.vue&quot;,
+        &quot;code&quot;: &quot;...&quot;
+    },
+    {
+        &quot;ext&quot;: &quot;yaml&quot;,
+        &quot;filename&quot;: &quot;i18n.yaml&quot;,
+        &quot;code&quot;: &quot;...&quot;
+    }
+]
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Here is the generated Vue code:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;template&amp;gt;
+    &amp;lt;IxForm class=&quot;wrapper&quot; :labelCol=&quot;4&quot;&amp;gt;
+        &amp;lt;IxFormItem :colonless=&quot;false&quot; :label=&quot;$i(&apos;i18n_key.platform_name&apos;)&quot;&amp;gt;
+            &amp;lt;IxInput :placeholder=&quot;$i(&apos;i18n_key.input_placeholder&apos;)&quot;&amp;gt;
+                &amp;lt;template #suffix&amp;gt;
+                    &amp;lt;IxIcon name=&quot;info-circle&quot; /&amp;gt;
+                &amp;lt;/template&amp;gt;
+            &amp;lt;/IxInput&amp;gt;
+        &amp;lt;/IxFormItem&amp;gt;
+    &amp;lt;/IxForm&amp;gt;
+&amp;lt;/template&amp;gt;
+
+&amp;lt;script lang=&quot;ts&quot; setup&amp;gt;
+import { IxForm, IxFormItem, IxInput, IxIcon } from &apos;@idux-vue2&apos;;
+&amp;lt;/script&amp;gt;
+
+&amp;lt;style lang=&quot;css&quot;&amp;gt;
+.wrapper {
+    height: 100%;
+}
+&amp;lt;/style&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;And the i18n entries file:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&quot;i18n_key.platform_name&quot;: &quot;平台名称&quot;
+&quot;i18n_key.input_placeholder&quot;: &quot;请输入平台名称&quot;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Optimizing Generated Code&lt;/h2&gt;
+&lt;p&gt;When code generated by D2C is copied into a project, it produces &lt;code&gt;eslint&lt;/code&gt; errors. In real-world scenarios, roughly 250 lines of generated Vue code had 13 &lt;code&gt;eslint&lt;/code&gt; errors. Business developers reported that fixing the generated code until it had no errors and worked properly didn&apos;t offer a noticeable productivity boost compared to copying similar code from an existing module and modifying it. When an internal tool outputs code full of errors, it creates significant friction during adoption—developers start questioning whether the tool is actually useful and become reluctant to use it.&lt;/p&gt;
+&lt;h3&gt;Analyzing the ESLint Issues&lt;/h3&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Unused function parameter declarations&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;&lt;img src=&quot;unused_function_param.png&quot; alt=&quot;unused function parameter&quot; /&gt;&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Unused variables destructured from hooks&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;&lt;img src=&quot;unused_hook_var.png&quot; alt=&quot;unused hook variable&quot; /&gt;&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Unused imports&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;&lt;img src=&quot;unused_import.png&quot; alt=&quot;unused import&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Unused declared variables account for roughly 70% of all &lt;code&gt;eslint&lt;/code&gt; issues.&lt;/p&gt;
+&lt;p&gt;Why not declare variables strictly on demand inside the plugins? Because that makes conditional variable declaration very complicated—variable declarations have nested dependencies.&lt;/p&gt;
+&lt;p&gt;For example, to keep plugin authoring simple, whenever we detect a &lt;code&gt;table&lt;/code&gt; scenario, we automatically inject all business logic related to tables:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;if (the design contains a table) {
+    // append as strings to the script section:
+    // inject pagination logic
+    // inject re-fetching logic on sort/filter changes
+    // inject row selection and delete linkage logic
+    ...
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;In the case of unused variables destructured from a hook, if the design doesn&apos;t involve deletion, then &lt;code&gt;deleteFn&lt;/code&gt; doesn&apos;t need to be generated; upstream, the &lt;code&gt;selectCol&lt;/code&gt; variable isn&apos;t needed either; if no pagination component is used, the &lt;code&gt;page&lt;/code&gt; variable isn&apos;t needed either; and both the &lt;code&gt;tableHook&lt;/code&gt; declaration and its &lt;code&gt;import&lt;/code&gt; statement might end up unused.&lt;/p&gt;
+&lt;p&gt;Handling all of these with fine-grained checks would lead to an overwhelming number of complex &lt;code&gt;if&lt;/code&gt; statements. It is much better to automate this cleanup with tooling.&lt;/p&gt;
+&lt;h3&gt;ESLint Autofix&lt;/h3&gt;
+&lt;p&gt;https://eslint.org/docs/latest/rules/no-unused-vars&lt;/p&gt;
+&lt;p&gt;The official rule reports errors, but it does not provide an autofix, so we need to write a custom fixer rule to automatically remove unused variables.&lt;/p&gt;
+</content:encoded></item><item><title>Importing Non-JavaScript Resources in JavaScript Modules</title><link>https://dabuside.github.io/en/posts/import_attributes/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/import_attributes/</guid><description>Import Assertions Syntax</description><pubDate>Tue, 28 Nov 2023 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Import Assertions&lt;/h2&gt;
+&lt;p&gt;The original &lt;code&gt;Import Assertions&lt;/code&gt; proposal specified a way for &lt;code&gt;JavaScript&lt;/code&gt; modules to import non-&lt;code&gt;JavaScript&lt;/code&gt; resources using explicit type assertions. This is important for handling various module types (especially &lt;code&gt;JSON&lt;/code&gt; modules).&lt;/p&gt;
+&lt;p&gt;Its syntax is as follows:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;import json from &quot;./foo.json&quot; assert { type: &quot;json&quot; };
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;:::note
+The &lt;code&gt;Import Assertions&lt;/code&gt; syntax proposal was implemented in &lt;code&gt;V8 v12.3&lt;/code&gt;, and support for it is scheduled to be removed in &lt;code&gt;v12.6&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;In September 2020, the &lt;code&gt;Import Assertions&lt;/code&gt; proposal advanced from &lt;code&gt;Stage 2&lt;/code&gt; to &lt;code&gt;Stage 3&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;In February 2023, the &lt;code&gt;Import Assertions&lt;/code&gt; proposal was updated to &lt;code&gt;Import Attributes&lt;/code&gt; and reverted from &lt;code&gt;Stage 3&lt;/code&gt; back to &lt;code&gt;Stage 2&lt;/code&gt;—an extremely rare pullback of a feature syntax proposal already supported by multiple browser engines.&lt;/p&gt;
+&lt;p&gt;In March 2023, the &lt;code&gt;Import Assertions&lt;/code&gt; proposal was updated to &lt;code&gt;Import Attributes&lt;/code&gt; and advanced to &lt;code&gt;Stage 3&lt;/code&gt;.
+:::&lt;/p&gt;
+&lt;h3&gt;Original Motivation for Import Assertions&lt;/h3&gt;
+&lt;p&gt;However, there were concerns about potential privilege escalation when importing &lt;code&gt;JSON&lt;/code&gt; modules and similar non-executable module types. When a script imports something it intends to treat as a &lt;code&gt;JSON&lt;/code&gt; module, unexpected code execution could occur if the server unexpectedly responds with a different &lt;code&gt;MIME&lt;/code&gt; type. The solution is to somehow indicate outside of the &lt;code&gt;MIME&lt;/code&gt; type that the module is &lt;code&gt;JSON&lt;/code&gt;, or more generally, should not be executed. Import assertions provided a way to do this. Beyond &lt;code&gt;JSON&lt;/code&gt; modules, other proposed &lt;code&gt;ES&lt;/code&gt; module types blocked by this security concern include &lt;code&gt;CSS&lt;/code&gt; modules and potentially &lt;code&gt;HTML&lt;/code&gt; modules.&lt;/p&gt;
+&lt;h3&gt;Problems with Import Assertions&lt;/h3&gt;
+&lt;p&gt;However, assertion-only semantics have a fatal flaw. On the Web, the shape of an &lt;code&gt;HTTP&lt;/code&gt; request varies depending on the type of resource being requested. For example, the &lt;code&gt;Accept&lt;/code&gt; header affects the &lt;code&gt;MIME&lt;/code&gt; type of the response, and the &lt;code&gt;Sec-Fetch-Dest&lt;/code&gt; metadata header affects whether a web server accepts or rejects the request. Because import assertions cannot influence how a module is loaded, they cannot change the shape of the HTTP request. The type of resource requested also affects which Content Security Policy applies: import assertions cannot integrate properly with the Web&apos;s security model.&lt;/p&gt;
+&lt;h2&gt;The Updated Proposal: Import Attributes&lt;/h2&gt;
+&lt;h3&gt;New Syntax&lt;/h3&gt;
+&lt;p&gt;Change the keyword from &lt;code&gt;assert&lt;/code&gt; to &lt;code&gt;with&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;import json from &quot;./foo.json&quot; with { type: &quot;json&quot; };
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Dynamic import:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;import(&quot;foo.json&quot;, { with: { type: &quot;json&quot; } })
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;:::CAUTION
+&lt;code&gt;ESLint&lt;/code&gt; does not support parsing this syntax because it only supports &lt;code&gt;Stage 4&lt;/code&gt; proposals.&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;TypeScript&lt;/code&gt; supports this syntax.&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;Chrome 123&lt;/code&gt; and &lt;code&gt;Node v20.10.0&lt;/code&gt; and later support this syntax natively.
+:::&lt;/p&gt;
+&lt;h3&gt;Differences and Improvements&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;Allow &lt;code&gt;Import Attributes&lt;/code&gt; to affect module loading&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;This was the primary goal TC39 set in response to feedback from HTML. Attributes can now be part of the cache key (this was previously possible, though discouraged), and they can be used to influence how a module is fetched and interpreted.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Throw early for unsupported import attributes&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;To maximize portability, the earlier version of the Import Assertions proposal ignored any assertion that the host did not support. That made sense because code could continue working across environments unless someone explicitly expected an assertion to throw. Now that import attributes can change the result of importing a module, ignoring them could completely alter the module&apos;s runtime behavior (consider, for example, &lt;code&gt;type: &quot;css-inject-global&quot;&lt;/code&gt; vs. &lt;code&gt;type: &quot;css-module&quot;&lt;/code&gt;), so it is better to throw an error as early as possible.&lt;/p&gt;
+&lt;h2&gt;References&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;https://v8.dev/features/import-attributes&lt;/li&gt;
+&lt;li&gt;https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/import&lt;/li&gt;
+&lt;li&gt;https://github.com/tc39/proposal-import-attributes&lt;/li&gt;
+&lt;/ul&gt;
+</content:encoded></item><item><title>pnpm Lockfile Incompatibility</title><link>https://dabuside.github.io/en/posts/pnpm_lockfile_version/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/pnpm_lockfile_version/</guid><pubDate>Sun, 22 Oct 2023 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Problem&lt;/h2&gt;
+&lt;p&gt;Because &lt;code&gt;npm&lt;/code&gt; is relatively slow, many popular third-party package managers have emerged in the frontend ecosystem, such as &lt;code&gt;pnpm&lt;/code&gt; and &lt;code&gt;yarn&lt;/code&gt;. To install and resolve dependencies efficiently, these package managers each generate their own unique &lt;code&gt;lock&lt;/code&gt; file to pin the versions of thousands of direct and transitive dependencies in a project.&lt;/p&gt;
+&lt;p&gt;However, these custom &lt;code&gt;lock&lt;/code&gt; files are not only incompatible across different tools—they are also frequently incompatible across different versions of the same tool. This causes installed dependency versions to diverge from the lockfile, breaking project startup.&lt;/p&gt;
+&lt;p&gt;For example:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;The &lt;code&gt;pnpm-lock.yaml&lt;/code&gt; file generated by &lt;code&gt;pnpm&lt;/code&gt; cannot be used 1:1 with &lt;code&gt;yarn&lt;/code&gt;, &lt;code&gt;npm&lt;/code&gt;, or other tools; you have to install with &lt;code&gt;pnpm&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;A &lt;code&gt;pnpm-lock.yaml&lt;/code&gt; file generated by &lt;code&gt;pnpm v6.35.1&lt;/code&gt; uses &lt;code&gt;lockfileVersion: 5.3&lt;/code&gt;, which cannot be read by a newer &lt;code&gt;pnpm v7&lt;/code&gt; or an older &lt;code&gt;pnpm v5&lt;/code&gt;—even minor-version jumps can sometimes fail to parse.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;:::caution
+When &lt;code&gt;pnpm&lt;/code&gt; fails to parse a lockfile due to incompatibility, it ignores the lockfile, re-resolves the dependency graph from scratch, and generates a new &lt;code&gt;lockfile&lt;/code&gt;. That&apos;s why many projects fail to start after reinstalling dependencies with a different package manager version.
+:::&lt;/p&gt;
+&lt;p&gt;We have many internal projects at the company: some need &lt;code&gt;pnpm@6.35.1&lt;/code&gt;, some need &lt;code&gt;pnpm@8.5.1&lt;/code&gt;, and some need &lt;code&gt;yarn@classic&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;Project A needs &lt;em&gt;pnpm@6.35.1&lt;/em&gt;.&lt;/p&gt;
+&lt;p&gt;Project B needs &lt;em&gt;pnpm@8.5.1&lt;/em&gt;.&lt;/p&gt;
+&lt;p&gt;Project C needs &lt;em&gt;yarn@classic&lt;/em&gt;.&lt;/p&gt;
+&lt;p&gt;Because package managers are installed globally, whenever two projects require different versions of the same package manager, you have to reinstall the matching version of the tool before installing or updating dependencies. That&apos;s tedious and easy to forget. If you accidentally run the wrong version, the entire dependency tree gets recreated, forcing you to delete &lt;code&gt;node_modules&lt;/code&gt;, switch to the right version, and reinstall everything.&lt;/p&gt;
+&lt;h2&gt;Solution&lt;/h2&gt;
+&lt;p&gt;To solve this, the &lt;code&gt;node&lt;/code&gt; team built &lt;a href=&quot;https://github.com/nodejs/corepack&quot;&gt;corepack&lt;/a&gt;. Before installing or updating dependencies, it automatically downloads (activates) the specified package manager version and then runs the install, allowing different versions of the same package manager to coexist seamlessly.&lt;/p&gt;
+&lt;p&gt;All you need is &lt;code&gt;node &amp;gt; 14.19.0&lt;/code&gt; and to enable &lt;em&gt;corepack&lt;/em&gt; with &lt;code&gt;corepack enable&lt;/code&gt;.
+Then add the following to &lt;code&gt;package.json&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;{
+  &quot;packageManager&quot;: &quot;&amp;lt;package manager name&amp;gt;@&amp;lt;version&amp;gt;&quot;
+} 
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;For example: &lt;code&gt;&quot;packageManager&quot;: &quot;pnpm@8.5.1&quot;&lt;/code&gt;.&lt;/p&gt;
+&lt;h2&gt;Using It on an Intranet&lt;/h2&gt;
+&lt;p&gt;When &lt;code&gt;corepack&lt;/code&gt; encounters a specified package manager version that doesn&apos;t exist locally, it tries to fetch it from the official registry &lt;code&gt;https://registry.npmjs.org/&lt;/code&gt;. &lt;code&gt;corepack&lt;/code&gt; supports configuring a custom registry, but our internal registry uses &lt;code&gt;http&lt;/code&gt;, which &lt;code&gt;corepack&lt;/code&gt; does not support (&lt;a href=&quot;https://github.com/nodejs/corepack/issues/293&quot;&gt;issue&lt;/a&gt;).&lt;/p&gt;
+&lt;p&gt;:::note
+Intranet development is tough—plenty of non-issues become major pitfalls behind a corporate firewall.
+:::&lt;/p&gt;
+&lt;p&gt;For offline installation, &lt;code&gt;corepack&lt;/code&gt; provides the &lt;code&gt;hydrate&lt;/code&gt; mechanism:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;On a machine with internet access, run &lt;code&gt;corepack prepare &amp;lt;package manager name&amp;gt;@&amp;lt;version&amp;gt; -o&lt;/code&gt; and copy the generated &lt;code&gt;corepack.tgz&lt;/code&gt; file into the intranet.&lt;/li&gt;
+&lt;li&gt;On the intranet machine, run &lt;code&gt;corepack hydrate &amp;lt;path/to/corepack.tgz&amp;gt;&lt;/code&gt; to install that package manager version offline.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;From then on, whenever you install dependencies inside a project that specifies &lt;code&gt;packageManager&lt;/code&gt;, &lt;code&gt;corepack&lt;/code&gt; will automatically switch to the required version and ensure the right dependencies are installed.&lt;/p&gt;
+</content:encoded></item><item><title>How to Handle Static Assets in an npm Package</title><link>https://dabuside.github.io/en/posts/asset_in_npm_package/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/asset_in_npm_package/</guid><description>ship assets in a npm package</description><pubDate>Sat, 01 Apr 2023 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Background&lt;/h2&gt;
+&lt;p&gt;:::note
+This scenario is the same problem described in the following issue:&lt;/p&gt;
+&lt;p&gt;https://github.com/webpack/webpack/issues/7353
+:::&lt;/p&gt;
+&lt;p&gt;A big-screen dashboard project needs to remotely load business components at runtime, and those component npm packages contain static assets such as background images and font files. Previously, we bundled images and fonts as base64 directly into each business component&apos;s JS file.&lt;/p&gt;
+&lt;p&gt;Normally, when a component references fonts, images, or other assets and is bundled into JS, exporting those assets directly results in hardcoded relative paths in the generated JS, with all static assets stored in the corresponding relative directory.&lt;/p&gt;
+&lt;p&gt;The problem is that the relative paths baked into the bundled JS are fixed, while every host project stores its static assets in a different path. Once the host project&apos;s asset path differs from the path inside the component&apos;s JS, loading the assets fails.&lt;/p&gt;
+&lt;p&gt;So when building a business component library as an npm package, we need to think carefully about how to handle these static assets.&lt;/p&gt;
+&lt;p&gt;In the screenshot below, the basic donut pie chart is a remotely loaded business component, and its blue background image is a static image asset required by that component.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;demo.en.png&quot; alt=&quot;Demo of a remotely loaded donut pie chart component with a static background image&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Industry Approaches&lt;/h2&gt;
+&lt;p&gt;Today, there are generally two common ways to handle static assets in npm packages:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Inline all static assets as base64 into the JS file.&lt;/li&gt;
+&lt;li&gt;Let consumers decide how to reference the static assets.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The drawbacks of both are clear:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Converting static assets to base64 increases payload size by about 30%. Moreover, the images and component rendering code must finish downloading together before anything can render, which feels less smooth than rendering the component first and fetching images afterward.&lt;/li&gt;
+&lt;li&gt;Similar to how idux handles SVG icons, consumers must manually copy SVG files into their static assets directory and configure an icon loader function in code. When the component library updates frequently, this becomes tedious to maintain.&lt;/li&gt;
+&lt;li&gt;Business components will later support external imports, and static assets from externally imported components might collide in name with internal component assets.&lt;/li&gt;
+&lt;li&gt;Component code lives inside the component directory, while component images live in the host platform&apos;s static folder. Managing code and images in two separate repositories makes versioning unclear and invites mistakes.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;My Approach&lt;/h2&gt;
+&lt;p&gt;Use &lt;code&gt;import.meta.url + new URL()&lt;/code&gt; to express relative asset locations.&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;import.meta&lt;/code&gt; is an &lt;strong&gt;ES2020&lt;/strong&gt; specification feature. The &lt;code&gt;import.meta&lt;/code&gt; object exposes metadata related to module loading—such as the URL from which the module was loaded.&lt;/p&gt;
+&lt;p&gt;Suppose component A has the following directory structure:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;componentA/
+├─ index.js
+├─ img.png
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;And &lt;code&gt;index.js&lt;/code&gt; contains the following code:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;// If index.js is loaded from ui.com/bigscreen/static/componentA/index.js, then import.meta.url is that URL
+// Combining it with new URL resolves the relative path
+// img = ui.com/bigscreen/static/componentA/img.png
+const img = new URL(&apos;./image.png&apos;, import.meta.url)
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;That single line achieves relative path resolution for the asset.&lt;/p&gt;
+&lt;p&gt;Compared with the two common industry approaches, the advantages are:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Component code and image files are managed together, which is much clearer.&lt;/li&gt;
+&lt;li&gt;When consumers use the component, assets are copied to the static assets folder.&lt;/li&gt;
+&lt;li&gt;Consumers do not need to manually place static assets into the corresponding directory.&lt;/li&gt;
+&lt;li&gt;It uses native browser syntax, compatible with Chrome 63+.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Compatibility&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;In ESM environments—such as components loaded with &lt;code&gt;type=module&lt;/code&gt;—you can use the &lt;code&gt;import.meta.url&lt;/code&gt; property.
+For environments such as IE or scripts loaded via UMD, the similar &lt;code&gt;document.currentScript.src&lt;/code&gt; property can be used instead.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;The compatibility transform above is supported natively by webpack 5 and in Rollup via &lt;code&gt;@web/rollup-plugin-import-meta-assets&lt;/code&gt;, covering ESM, CJS, AMD, UMD, and SystemJS.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;When running Vite in dev mode, you need to configure &lt;code&gt;optimizeDeps&lt;/code&gt; to disable pre-bundling for the corresponding npm package (&lt;a href=&quot;https://github.com/vitejs/vite/issues/8427&quot;&gt;issue&lt;/a&gt;).&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;The static asset reference statement must be placed at the top level—where it executes immediately when the script runs—not inside deferred code such as a &lt;code&gt;setup&lt;/code&gt; function. That is because &lt;code&gt;document.currentScript&lt;/code&gt; is only valid while the script is actively being parsed and executed.&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+</content:encoded></item><item><title>Refactoring a Large Project (CI Pipeline)</title><link>https://dabuside.github.io/en/posts/refactor_a_big_project_ci/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/refactor_a_big_project_ci/</guid><description>Migrating from Makefile to a simple build script</description><pubDate>Tue, 22 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Background&lt;/h2&gt;
+&lt;p&gt;Before the frontend and backend were split into separate repositories, both lived in the same repo and were built by a single script maintained by the backend team.&lt;/p&gt;
+&lt;p&gt;After the frontend repo was separated from the backend repo, the backend team stopped looking after this part. Whenever something broke, we had to debug and fix it ourselves—the legacy debt was a massive headache.&lt;/p&gt;
+&lt;p&gt;The original build script was over 1,000 lines long and written in &lt;code&gt;makefile&lt;/code&gt;, which nobody on the frontend team could understand.&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;The CI was painfully slow—a single run took at least 30 minutes.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;&lt;img src=&quot;old_ci.en.png&quot; alt=&quot;Old CI runtime&quot; /&gt;&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;The existing CI pipeline also had way too many steps.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;&lt;img src=&quot;process.en.png&quot; alt=&quot;Old CI process&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Root Cause Analysis&lt;/h2&gt;
+&lt;p&gt;After painfully learning &lt;code&gt;makefile&lt;/code&gt;, I found that the slowness came from two main issues:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;The build script installed software on the fly—every CI run had to reinstall &lt;code&gt;node&lt;/code&gt;, &lt;code&gt;git&lt;/code&gt;, &lt;code&gt;yarn&lt;/code&gt;, and other tools.&lt;/li&gt;
+&lt;li&gt;CI jobs ran inside a &lt;code&gt;shell runner&lt;/code&gt; instead of a &lt;code&gt;docker runner&lt;/code&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;blockquote&gt;
+&lt;p&gt;How to break the deadlock&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;ol&gt;
+&lt;li&gt;Which steps are actually necessary for a frontend build? ===&amp;gt; Building and uploading artifacts.&lt;/li&gt;
+&lt;li&gt;Can we skip installing software inside the build script? ===&amp;gt; Move the environment setup into a Docker image.&lt;/li&gt;
+&lt;li&gt;Readability is terrible—how do we fix it? ===&amp;gt; Refactor and provide complete documentation.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h2&gt;Docker Basics&lt;/h2&gt;
+&lt;h3&gt;What is Docker?&lt;/h3&gt;
+&lt;p&gt;The Docker daemon (&lt;code&gt;dockerd&lt;/code&gt;) is the Docker server. Its main responsibility is managing images, containers, networks, and more.&lt;/p&gt;
+&lt;p&gt;The Docker client (&lt;code&gt;docker&lt;/code&gt;) is the Docker CLI frontend. Most users interact with Docker through it, and it communicates with &lt;code&gt;dockerd&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;Docker registries are similar to Git, offering operations like &lt;code&gt;pull&lt;/code&gt;, &lt;code&gt;push&lt;/code&gt;, &lt;code&gt;commit&lt;/code&gt;, and &lt;code&gt;tag&lt;/code&gt;. They primarily handle versioning and distribution of Docker images.&lt;/p&gt;
+&lt;p&gt;Images are read-only templates, similar to VM images (e.g., Windows 7 + IE8; Windows 7 + IE10).&lt;/p&gt;
+&lt;p&gt;Containers are runnable instances of images.&lt;/p&gt;
+&lt;h3&gt;What is GitLab Runner?&lt;/h3&gt;
+&lt;p&gt;Runner is the official execution agent for GitLab CI/CD workflows.
+&lt;img src=&quot;gitlab_runner.png&quot; alt=&quot;gitlab_runner&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;Differences Between Executors&lt;/h3&gt;
+&lt;p&gt;&lt;img src=&quot;executor.png&quot; alt=&quot;executor&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Refactoring&lt;/h2&gt;
+&lt;h3&gt;Build a Docker Image for the Frontend Environment&lt;/h3&gt;
+&lt;p&gt;We installed all required tools into a Docker image, defined it in a Dockerfile, and pushed it to our company&apos;s Docker Harbor registry.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;docker_harbor.en.png&quot; alt=&quot;Docker Harbor registry&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;Register a Docker GitLab Runner for the Project&lt;/h3&gt;
+&lt;h3&gt;Migrate 1,000+ Lines of Makefile to a Node Script&lt;/h3&gt;
+&lt;p&gt;&lt;img src=&quot;yaml.png&quot; alt=&quot;CI YAML configuration&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Results&lt;/h2&gt;
+&lt;p&gt;Average CI pipeline duration dropped by 90%.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;new_ci.en.png&quot; alt=&quot;New CI runtime&quot; /&gt;&lt;/p&gt;
+</content:encoded></item><item><title>Refactoring a Massive Project (Framework)</title><link>https://dabuside.github.io/en/posts/refactor_a_big_project_framework/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/refactor_a_big_project_framework/</guid><description>Migrating from Ext to Vue</description><pubDate>Mon, 21 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Overview&lt;/h2&gt;
+&lt;p&gt;The Ext framework used by the project is over 10 years old. Very few frontend developers today have experience with it, and it is difficult to use, leading to an extremely steep learning curve. A newcomer who has never touched Ext needs at least a month just to get familiar with it—and even then can only handle plain form and table pages, while struggling with anything slightly flashier, making productivity very low. Historically, these issues also made training difficult, hiring replacements nearly impossible, left only a handful of internal developers familiar with the framework, and turned off new hires. Even shifting headcount across business teams carried significant risk because of the framework mismatch.&lt;/p&gt;
+&lt;h2&gt;Action&lt;/h2&gt;
+&lt;p&gt;A refactor had to happen, and there were two possible approaches.&lt;/p&gt;
+&lt;p&gt;First, here are the core capabilities provided by &lt;code&gt;Framework&lt;/code&gt;:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Routing&lt;/li&gt;
+&lt;li&gt;Global state / data&lt;/li&gt;
+&lt;li&gt;Page navigation shell&lt;/li&gt;
+&lt;li&gt;Global alerts&lt;/li&gt;
+&lt;li&gt;Multi-tab / multi-page support&lt;/li&gt;
+&lt;li&gt;10 more&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Embedding Vue in Ext&lt;/h3&gt;
+&lt;p&gt;Use Ext as the outer framework and embed Vue inside it.&lt;/p&gt;
+&lt;p&gt;In simple terms, we only need to modify &lt;code&gt;LazyPageLoader&lt;/code&gt; so it can create a blank DOM node, mount a &lt;code&gt;Vue instance&lt;/code&gt; onto it, and force the &lt;code&gt;VuePage&lt;/code&gt; to &lt;code&gt;reload&lt;/code&gt; whenever global data changes.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;ExtFramework&amp;gt;
+  &amp;lt;LazyPageLoader&amp;gt;
+    &amp;lt;ExtPage1 /&amp;gt;
+    &amp;lt;ExtPage2 /&amp;gt;
+    &amp;lt;ExtPage3 /&amp;gt;
+    &amp;lt;VuePage1 /&amp;gt;
+  &amp;lt;/LazyPageLoader&amp;gt;
+&amp;lt;/ExtFramework&amp;gt;;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;ol&gt;
+&lt;li&gt;Lower upfront risk: no changes needed to the original project framework—just create an Ext container to mount Vue for new modules.&lt;/li&gt;
+&lt;li&gt;You never truly get rid of Ext; you still need to know Ext just to create a page.&lt;/li&gt;
+&lt;li&gt;Many complex business components are unrealistic to rewrite in Vue. Leaving them as-is eventually leads to Vue embedded inside Ext, with Ext embedded back inside Vue.&lt;/li&gt;
+&lt;li&gt;Removing the Ext shell later will carry high risk for the entire project and require extensive testing.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h3&gt;Embedding Ext in Vue&lt;/h3&gt;
+&lt;p&gt;Use Vue as the outer framework and embed Ext inside it.&lt;/p&gt;
+&lt;p&gt;This requires refactoring every capability provided by &lt;code&gt;Framework&lt;/code&gt;, but the migration is much more thorough.&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;&amp;lt;VueFramework&amp;gt;
+  &amp;lt;LazyPageLoader&amp;gt;
+    &amp;lt;VuePage1 /&amp;gt;
+    &amp;lt;ExtLoader&amp;gt;
+      &amp;lt;ExtPage1 /&amp;gt;
+    &amp;lt;/ExtLoader&amp;gt;
+    &amp;lt;ExtLoader&amp;gt;
+      &amp;lt;ExtPage2 /&amp;gt;
+    &amp;lt;/ExtLoader&amp;gt;
+  &amp;lt;/LazyPageLoader&amp;gt;
+&amp;lt;/VueFramework&amp;gt;;
+
+&lt;/code&gt;&lt;/pre&gt;
+&lt;ol&gt;
+&lt;li&gt;Complex Ext business components can be wrapped directly in Vue without needing dedicated maintenance.&lt;/li&gt;
+&lt;li&gt;Risk is front-loaded: as long as upfront technical research and design are thorough, there will be virtually no unpredictable risks later on, and the project can gradually replace everything with the new framework.&lt;/li&gt;
+&lt;li&gt;Every legacy Ext loading flow in the original project must be migrated to Vue.&lt;/li&gt;
+&lt;li&gt;Existing rendering patterns will be significantly affected.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;Option 1 is a front-loaded risk approach—do thorough work upfront and you have full flexibility afterward. Option 2 is a back-loaded risk approach—you either stay tied to Ext indefinitely or have to rewrite the original framework logic later anyway.&lt;/p&gt;
+</content:encoded></item><item><title>Refactoring a Massive Project (Build Tooling)</title><link>https://dabuside.github.io/en/posts/refactor_a_big_project_bundler/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/refactor_a_big_project_bundler/</guid><description>Migrating from Webpack to Vite</description><pubDate>Sun, 20 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;The Giant Pit&lt;/h2&gt;
+&lt;p&gt;I took over a massive admin management system with 10+ years of history, 200+ page routes, 3,000+ JS files, and 2,000+ CSS/Less files. Its scaffolding was the company&apos;s internally customized &lt;code&gt;sfx&lt;/code&gt;, a heavily wrapped &lt;code&gt;webpack4&lt;/code&gt;. Its UI looked like this:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;image.en.png&quot; alt=&quot;ui&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;The following issues severely hurt development efficiency:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Dev server startup took 3–4 min, and HMR updates when modifying JS files typically took 30s+.&lt;/li&gt;
+&lt;li&gt;The business framework was Ext, which had a steep learning curve for newcomers and lower development efficiency for veterans compared to modern frameworks.&lt;/li&gt;
+&lt;li&gt;CI builds were painfully slow, commonly taking 40 min.&lt;/li&gt;
+&lt;li&gt;Because the component library implemented its own styling system in JS, adapting to different i18n languages required intrusive code changes, making it impossible to separate language configuration from code.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;&lt;strong&gt;After more than a year on the project, it was time for a major overhaul.&lt;/strong&gt;&lt;/p&gt;
+&lt;h2&gt;Trying Webpack Tuning&lt;/h2&gt;
+&lt;p&gt;I attached the Webpack performance profiling &lt;a href=&quot;https://github.com/stephencookdev/speed-measure-webpack-plugin&quot;&gt;SMP plugin&lt;/a&gt; to measure the runtime of each task during dev startup.&lt;/p&gt;
+&lt;p&gt;The runtimes reported by the plugin for each loader and plugin were as follows:&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;The profiling plugin itself affects performance. The sum of all runtimes exceeds the total time because tasks run in parallel.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;ol&gt;
+&lt;li&gt;Total dev startup time: 4 min+&lt;/li&gt;
+&lt;li&gt;happypack + babel-loader + eslint-loader + vue-loader + ts-loader ~ 2–3 min (with cache)&lt;/li&gt;
+&lt;li&gt;css-loader + postcss-loader + less-loader + style-loader ~ 1–2 min (without cache)&lt;/li&gt;
+&lt;li&gt;file-loader + url-loader + svgo-loader ~ 1 min&lt;/li&gt;
+&lt;li&gt;progress plugin ~ 4 min (the progress plugin runs continuously, so its runtime equals the total time)&lt;/li&gt;
+&lt;li&gt;Sourcemap generation was not included in the stats, but visually it took around 30s&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;Among these, JS-related loaders processed 2,000+ files and CSS-related loaders processed 1,000+ files. It was obvious that the dev startup bottleneck was simply the sheer number of files that had to be processed. Even with caching enabled, the speed remained unsatisfactory.&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;HMR for CSS files mostly responded in milliseconds. For JS files, most updates only reduced the number of files to process by one or two orders of magnitude, and about 1/3 of the time was spent generating sourcemaps.&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;The core issue was Webpack&apos;s poor support for lazy compilation—it could not compile on demand. Since all 200+ page routes were lazy-loaded, we could easily compile the relevant files only when a route was visited instead of pre-compiling all 200+ routes before startup. &lt;a href=&quot;https://webpack.js.org/configuration/experiments/#experimentslazycompilation&quot;&gt;Webpack 5.4+ experimentally supports lazy compilation&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;Following the &lt;a href=&quot;https://webpack.js.org/guides/build-performance/&quot;&gt;official Webpack build performance guide&lt;/a&gt;, I tried these optimizations:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Upgrade Webpack to the latest version&lt;/li&gt;
+&lt;li&gt;Trim unused loaders and plugins&lt;/li&gt;
+&lt;li&gt;Pre-compile third-party packages with DLL&lt;/li&gt;
+&lt;li&gt;Enable multi-threading&lt;/li&gt;
+&lt;li&gt;Enable caching&lt;/li&gt;
+&lt;li&gt;Remove the progress plugin&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;The experimental results were:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Upgrading directly to Webpack 5 threw tons of errors and wouldn&apos;t run; since it couldn&apos;t be fixed quickly, I shelved it.&lt;/li&gt;
+&lt;li&gt;Removing unused loaders didn&apos;t yield a noticeable speedup.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;sfx&lt;/code&gt; already had DLL pre-compilation built in.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;sfx&lt;/code&gt; already had a multi-threading plugin built in.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;sfx&lt;/code&gt; already had a caching plugin built in; CSS HMR was already very fast, so I didn&apos;t add more for now.&lt;/li&gt;
+&lt;li&gt;Effective! Removing the progress plugin saved about 30s on startup, and dev speed improved proportionally.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;Overall, the gains were modest, and slow HMR remained the key bottleneck. After checking with other large internal projects using Webpack 5, their HMR times were still unsatisfactory. Seeing the &lt;a href=&quot;https://github.com/sokra&quot;&gt;original author of Webpack&lt;/a&gt; move on to build &lt;a href=&quot;https://github.com/vercel/turbo&quot;&gt;Turbo&lt;/a&gt;, and Vue CLI entering maintenance mode, I felt &lt;code&gt;Webpack&lt;/code&gt; wouldn&apos;t remain the mainstream choice going forward. Facing 3–5 more years of codebase growth and additional compilation steps, migrating to &lt;code&gt;Vite&lt;/code&gt; sooner rather than later made more sense.&lt;/p&gt;
+&lt;h2&gt;Trying Vite&lt;/h2&gt;
+&lt;p&gt;Vite uses native ESM module loading, so HMR only updates a small number of files without re-bundling. Vite also natively supports on-demand compilation, compiling only the files needed for the page you visit.&lt;/p&gt;
+&lt;p&gt;To upgrade to Vite, the following problems had to be solved:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;All ESM modules run in strict mode, whereas the existing codebase had many non-strict-mode patterns that needed to be batch-converted.&lt;/li&gt;
+&lt;li&gt;The existing module format was CommonJS, which needed to be batch-converted to ESM.&lt;/li&gt;
+&lt;li&gt;Translating differences in configuration files and rewriting existing Webpack plugins as Rollup plugins.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;h3&gt;Strict Mode Conversion&lt;/h3&gt;
+&lt;p&gt;Ext is a framework from 2009, before ES6 class inheritance existed. To make defining inheritance between classes convenient, Ext code described inheritance like this:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;var Page = simpleExtend(SF.BasePage, {
+    onLayout: function() {
+        // Similar to this.super(), calling the parent SF.BasePage&apos;s onLayout method
+        this.callparent();
+        console.log(&apos;custom layout&apos;);
+    },
+});
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Under the hood, &lt;code&gt;this.callparent&lt;/code&gt; relies on &lt;a href=&quot;https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Function/caller&quot;&gt;&lt;code&gt;Function.prototype.caller&lt;/code&gt;&lt;/a&gt;—a non-strict-mode lookup—to find the parent method name and invoke it. It is equivalent to &lt;code&gt;this.callparent.caller.name.apply(this, arguments)&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;These non-strict-mode calls had to be rewritten into explicit calls to the parent method to satisfy strict mode (ES Modules).&lt;/p&gt;
+&lt;p&gt;So the code above needs to be transformed into:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;var Page = simpleExtend(SF.BasePage, {
+    onLayout: function() {
+        SF.BasePage.prototype.onLayout.apply(this);
+        console.log(&apos;custom layout&apos;);
+    },
+});
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Here is a demo of non-strict-mode inheritance:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;function simpleExtend(base, props) {
+    function NewConstructor() {
+        base.apply(this, arguments);
+    }
+
+    NewConstructor.prototype = Object.create(base.prototype);
+    NewConstructor.prototype.constructor = NewConstructor;
+
+    for (var prop in props) {
+        if (props.hasOwnProperty(prop)) {
+            NewConstructor.prototype[prop] = props[prop];
+        }
+    }
+
+    NewConstructor.prototype._parent = base.prototype
+
+    return NewConstructor;
+}
+
+var SF = {
+    BasePage: (function() {
+        var f = function() {}
+        f.prototype.onLayout = function onLayout() {
+            console.log(&apos;base page layout&apos;)
+        }
+        f.prototype.hello = function onLayout() {
+            console.log(&apos;hello&apos;)
+        }
+        f.prototype.callparent = function() {
+            return this._parent?.[this.callparent.caller.name].apply(this, arguments);
+        }
+        return f
+    }
+    )()
+}
+
+var Page = simpleExtend(SF.BasePage, {
+    onLayout: function() {
+        // SF.BasePage.prototype.onLayout.apply(this, arguments)
+        this.callparent();
+        console.log(&apos;custom layout&apos;)
+    },
+
+    myFunc: function() {}
+})
+
+var p = new Page();
+p.onLayout();
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;You can also refer to the &lt;a href=&quot;https://cdn.sencha.com/ext/gpl/3.4.1.1/docs/source/Ext.html&quot;&gt;full Ext source implementation&lt;/a&gt;.&lt;/p&gt;
+&lt;h4&gt;Babel Plugin&lt;/h4&gt;
+&lt;p&gt;The problem was that nearly every one of the 2,000+ JS files in the project contained these non-strict-mode calls, making manual conversion unrealistic. The best approach was to write a plugin to batch-transform them.&lt;/p&gt;
+&lt;p&gt;A Babel plugin was the ideal tool for this.&lt;/p&gt;
+&lt;p&gt;Babel is a compiler that transforms code into another form of code. The general pipeline looks like:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;const ast = parse(code);
+const astTransformed = transform(ast);
+const codeNew = generate(astTransformed);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;What we need to do is write an AST transformation plugin that plugs into the &lt;code&gt;transform&lt;/code&gt; phase and modifies the AST to produce the desired output.&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;this.callParent()&lt;/code&gt; is represented in the AST as follows:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;ast1.en.png&quot; alt=&quot;ast1&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;We need to:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Find the AST node for &lt;code&gt;this.callparent()&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Find the parent class node passed to Extend&lt;/li&gt;
+&lt;li&gt;Find the method name on the object passed to Extend&lt;/li&gt;
+&lt;li&gt;Rewrite node 1 using the information gathered in steps 2 and 3&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;A simplified example looks like this:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;Identifier(path) {
+    // 1. Find the AST node for `this.callparent()`
+    if (path.node.name === &quot;callparent&quot;) {
+
+        // 2. Find the parent class node passed to Extend
+        const extendPath = path.findParent(
+            (p) =&amp;gt;
+                p.node.type === &quot;CallExpression&quot; &amp;amp;&amp;amp;
+                p.node.callee.name === &quot;simpleExtend&quot;,
+        );
+        const extendNode = extendPath.node.arguments[0];
+
+        // 3. Find the method name on the object passed to Extend
+        const methodPath = path.findParent(
+            (p) =&amp;gt; p.node.type === &quot;ObjectProperty&quot;,
+        );
+        const methodString = methodPath.node.key.name;
+
+        const extendString = `${extendNode.object.name}.${extendNode.property.name}.prototype.${methodString}.`;
+
+        // 4. Rewrite node 1 using the info from methodPath and extendPath
+        path.parentPath.parentPath.replaceWithSourceString(
+            `${extendString}apply(this)`,
+        );
+    }
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;a href=&quot;https://astexplorer.net/#/gist/d56c1a29f344c5c6b73cf316e08a93a9/138db87532b490f063cacb23d47cb121f47ae6b5&quot;&gt;Example playground&lt;/a&gt;&lt;/p&gt;
+&lt;h4&gt;Edge Cases&lt;/h4&gt;
+&lt;p&gt;When writing this kind of transform plugin, about 20% of the time goes into the standard happy path, and the remaining 80% goes into handling edge cases. Once a project gets large enough, you encounter every imaginable coding pattern:&lt;/p&gt;
+&lt;p&gt;Ambiguous parent class reference:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;let grid = new Ext.extend(SF.grid.GeneralGrid, {
+    initComponent: function () {
+        this.portDisplayField = this._createDisplayField({
+            setWidth () {
+                this.callParent([0]);
+            }
+        });
+    }
+});
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Function parameters using default parameters, destructuring, etc.:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;let Win = Ext.extend(SF.form.FormWindow, {
+    constructor (cfg = {}) {
+        cfg.form = new Form();
+        this.callParent([cfg]);
+    }
+});
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Non-assignment statements:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;new Ext.extend(ContainerCombo, {
+    expand () {
+        this.callParent();
+        this.reload();
+    },
+});
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;... and way too many more.&lt;/p&gt;
+&lt;p&gt;I started to understand why ESLint rules are so hard to write. For example, for the unused variable warning rule, the &lt;a href=&quot;https://github.com/eslint/eslint/blob/main/tests/lib/rules/no-unused-vars.js&quot;&gt;code&lt;/a&gt; is only 800 lines, while the &lt;a href=&quot;https://github.com/eslint/eslint/blob/main/lib/rules/no-unused-vars.js&quot;&gt;test cases&lt;/a&gt; are a whopping 1,800 lines.&lt;/p&gt;
+&lt;p&gt;What else can you do? Just add them to the test suite one by one and keep grinding through the pitfalls.&lt;/p&gt;
+&lt;h4&gt;Recast&lt;/h4&gt;
+&lt;p&gt;After finally handling all the transformation scenarios, I ran into another issue. Even when a file only had a tiny AST node modified, why did the generated file have a huge diff?&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;diff-large.en.png&quot; alt=&quot;diff-large&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;The project didn&apos;t use a unified formatter like Prettier—only ESLint autofix. Even after re-running ESLint formatting, there were still massive diffs. It turned out that Babel&apos;s &lt;code&gt;generate&lt;/code&gt; phase prints the entire AST as if it were brand new. Since there were around 20 developers on the team, diffs this huge would cause severe merge conflicts for everyone else committing code. This had to be fixed.&lt;/p&gt;
+&lt;p&gt;After some searching, I discovered &lt;code&gt;Recast&lt;/code&gt;, a tool that precisely modifies only the targeted AST nodes without disturbing the rest of the file, and it integrates easily with Babel:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;import { parse, print } from &quot;recast&quot;;
+import { transformFromAstSync } from &quot;@babel/core&quot;;
+export function babelRecast(code) {
+  const ast = parse(code, { parser: require(&quot;recast/parsers/babel&quot;) });
+  const options = { plugins: [updateContent] };
+  const { ast: transformedAST } = transformFromAstSync(ast, code, options);
+  const result = print(transformedAST).code;
+  return result;
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Recast works by diffing the AST nodes before and after transformation, locating only the modified nodes, and updating them precisely.&lt;/p&gt;
+&lt;p&gt;Babel, on the other hand, regenerates code directly from the modified AST nodes (discarding &lt;code&gt;loc&lt;/code&gt; position information).&lt;/p&gt;
+&lt;p&gt;The final result looked like this:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;diff-small.png&quot; alt=&quot;diff-small&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;Batch-Converting CommonJS to ESM&lt;/h3&gt;
+&lt;p&gt;Because CommonJS import/export syntax is much more varied than the scenario above, writing a complete AST transformer from scratch in a short time was unrealistic. There were also plenty of existing CJS-to-ESM tools on the market, so rather than reinventing the wheel, I tried popular open-source solutions with high GitHub stars or npm downloads one by one:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;https://github.com/lebab/lebab&lt;/li&gt;
+&lt;li&gt;https://github.com/5to6/5to6-codemod&lt;/li&gt;
+&lt;li&gt;https://github.com/wessberg/cjstoesm&lt;/li&gt;
+&lt;li&gt;https://github.com/tnfe/wp2vite&lt;/li&gt;
+&lt;li&gt;https://www.npmjs.com/package/@rollup/plugin-commonjs&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;None of them could cleanly handle all the patterns in our project. Quite a few open-source converters even mishandled the most basic import/export cases.&lt;/p&gt;
+&lt;h4&gt;Key Differences Between Module Import and Export&lt;/h4&gt;
+&lt;p&gt;The biggest issue is that &lt;code&gt;require&lt;/code&gt; determines imports and exports at &lt;strong&gt;runtime&lt;/strong&gt;, whereas &lt;code&gt;import&lt;/code&gt; determines them at &lt;strong&gt;compile time&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;For example, module A uses CommonJS to declare an exported object &lt;code&gt;obj&lt;/code&gt;:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;var obj = {
+	foo() {
+		return 2 + 2;
+	},
+	bar: 3,
+	baz: new RegExp(&quot;&quot;)
+};
+module.exports = obj;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;In module B, both of these CJS imports are valid even without explicitly declaring named exports, because &lt;code&gt;require&lt;/code&gt; is just a runtime function call:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;var pkg = require(&apos;b.js&apos;);
+var { foo } = require(&apos;b.js&apos;);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;When converted to ESM, the export code above needs to become:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;export function foo() {
+	return 2 + 2;
+}
+export const bar = 3;
+export const baz = new RegExp(&quot;&quot;);
+export default { foo, bar, baz };
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;In other words, how a module&apos;s exports should be rewritten depends heavily on how it is imported elsewhere. To stay compatible with &lt;em&gt;most&lt;/em&gt; import patterns, the exporting module needs to explicitly declare:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Each named export (&lt;code&gt;export const xxx&lt;/code&gt;)&lt;/li&gt;
+&lt;li&gt;The default export (&lt;code&gt;export default xxx&lt;/code&gt;)&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;Additionally, ESM import syntax does not support nested destructuring.&lt;/p&gt;
+&lt;p&gt;For example:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;const {
+  a: { b: c },
+} = require(&quot;b.js&quot;);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;There is no equivalent ESM import syntax for this, so it has to be converted to a default import followed by a separate destructuring assignment:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;import bMod from &apos;b.js&apos;;
+const {
+  a: { b: c },
+} = bMod;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;Syntax Too New for Older Parsers&lt;/h4&gt;
+&lt;p&gt;Because the project used some Stage 3 proposal syntax such as &lt;code&gt;??&lt;/code&gt; and &lt;code&gt;?.&lt;/code&gt;, many converters crashed right at the AST parsing stage. I had to fork those projects, dive into their source code, and upgrade their parsers just to build the AST.&lt;/p&gt;
+&lt;h4&gt;Edge Cases&lt;/h4&gt;
+&lt;pre&gt;&lt;code&gt;// condition import
+const img = isEnglish ? require(&apos;img_en.jpg&apos;) ? : require(&apos;img_cn.jpg&apos;);
+&lt;/code&gt;&lt;/pre&gt;
+&lt;pre&gt;&lt;code&gt;// unnamed import
+const imgs = [require(&apos;1.jpg&apos;), require(&apos;2.jpg&apos;), require(&apos;3.jpg&apos;)];
+&lt;/code&gt;&lt;/pre&gt;
+&lt;pre&gt;&lt;code&gt;// direct import call
+require(&apos;method.js&apos;)();
+&lt;/code&gt;&lt;/pre&gt;
+&lt;pre&gt;&lt;code&gt;// dynamic export
+var obj = {
+    b: 20
+};
+module.exports = {
+    ...obj,
+    a,
+};
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h4&gt;Approach&lt;/h4&gt;
+&lt;p&gt;I prioritized tools built on &lt;code&gt;jscodeshift&lt;/code&gt;, because they are usually plugin-based and let you enable or disable individual transforms. Converting one syntax pattern at a time is much less error-prone. Every open-source tool gets part of it right—you just need to keep the parts that work, disable the parts that break, and write custom transforms for what the open-source tools don&apos;t cover.&lt;/p&gt;
+&lt;p&gt;Because the syntax and edge cases here were far more numerous than in the strict mode conversion, even with help from many open-source tools, this conversion still took several times longer than the strict mode conversion above.&lt;/p&gt;
+&lt;h2&gt;Final Results&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Cold/dev startup time: 30s&lt;/li&gt;
+&lt;li&gt;HMR time: under 1s&lt;/li&gt;
+&lt;/ul&gt;
+</content:encoded></item><item><title>Bypassing JavaScript Anti-Debugging</title><link>https://dabuside.github.io/en/posts/javascript_anti_anti_debug/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/javascript_anti_anti_debug/</guid><pubDate>Thu, 10 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;p&gt;Directly bypasses three kinds of anti-debugging techniques:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Infinite &lt;code&gt;debugger&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Getter traps&lt;/li&gt;
+&lt;li&gt;Infinite &lt;code&gt;console.clear()&lt;/code&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;https://chromewebstore.google.com/detail/anti-anti-debug/mnmnmcmdkigakhlfkcdimghndnmomfeo&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;image.png&quot; alt=&quot;anti-anti-debug&quot; /&gt;&lt;/p&gt;
+</content:encoded></item><item><title>JavaScript Anti-Debugging</title><link>https://dabuside.github.io/en/posts/javascript_anti_debug/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/javascript_anti_debug/</guid><pubDate>Thu, 10 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Background&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;js&lt;/code&gt; code runs on the client side, and &lt;code&gt;chrome dev tools&lt;/code&gt; provides comprehensive debugging capabilities.&lt;/p&gt;
+&lt;p&gt;Suppose you are building an exam system or a learning platform. The client-side code will inevitably contain plenty of internal implementation logic, such as question delivery, answering, submitting answers, and so on. Developers naturally don&apos;t want third parties inspecting how it works internally.&lt;/p&gt;
+&lt;p&gt;Here are a few &lt;code&gt;js&lt;/code&gt; anti-debugging techniques—such as reporting back to the server when debugging is detected, or clearing the page and halting execution—to raise the bar against reverse engineering.&lt;/p&gt;
+&lt;p&gt;:::tip
+When the cost of cracking exceeds the value of the information itself, computational security is achieved, and fewer attackers will bother.
+:::&lt;/p&gt;
+&lt;h2&gt;Time Diff&lt;/h2&gt;
+&lt;pre&gt;&lt;code&gt;var startTime = performance.now();
+startMaliciousCode();
+var stopTime = performance.now();
+if ((stopTime - startTime) &amp;gt; 1000) {
+    alert(&quot;Debugger detected!&quot;)
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Chrome Getter&lt;/h2&gt;
+&lt;pre&gt;&lt;code&gt;let div = document.createElement(&apos;div&apos;);
+console.log(div);
+Object.defineProperty(div, &quot;id&quot;, {get: () =&amp;gt; { alert(&quot;Dev Tools detected!&quot;); }});
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Code Integrity&lt;/h2&gt;
+&lt;pre&gt;&lt;code&gt;function hashCode (s) {
+    var hash = 0;
+    if (s.length == 0) {
+        return hash;
+    }
+    for (var i = 0; i &amp;lt; s.length; i++) {
+        var char = s.charCodeAt(i);
+        hash = ((hash&amp;lt;&amp;lt;5)-hash)+char;
+        hash = hash &amp;amp; hash; // Convert to 32bit integer
+    }
+    return hash;
+}
+
+function start() {
+    alert(&apos;steal cookies!&apos;);
+}
+
+function main() {
+    if (hashCode(start.toString()) !== -1968638942) return;
+    start();
+}
+
+main()
+&lt;/code&gt;&lt;/pre&gt;
+</content:encoded></item><item><title>Locating Source Code from Page Elements</title><link>https://dabuside.github.io/en/posts/ext_dev_tools/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/ext_dev_tools/</guid><description>Ext dev tools</description><pubDate>Tue, 22 Jun 2021 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Fun While Slacking Off&lt;/h2&gt;
+&lt;p&gt;While slacking off at work today, I came across a very interesting article: &lt;a href=&quot;https://juejin.cn/post/6901466406823575560&quot;&gt;I clicked an element on the page and VSCode dutifully opened the corresponding component? Behind the scenes.&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;Although &lt;code&gt;vue-dev-tools&lt;/code&gt; has supported this feature for a long time, reading about the implementation details of the &lt;code&gt;react&lt;/code&gt; version finally made me understand how it works. Here is a quick summary:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;During compilation, &lt;code&gt;babel&lt;/code&gt; parses the &lt;code&gt;ast&lt;/code&gt;. When it encounters a node whose &lt;code&gt;type&lt;/code&gt; is &lt;code&gt;JSXOpeningElement&lt;/code&gt;, it injects the current source file, line, and column information into the node&apos;s &lt;code&gt;fiber node&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Externally, a &lt;code&gt;chrome extension&lt;/code&gt; or user code injects an event listener. When the user manually triggers a click on a node, it searches the clicked node for the metadata injected in &lt;em&gt;step 1&lt;/em&gt;. If found, it sends a request to localhost.&lt;/li&gt;
+&lt;li&gt;A local server runs to receive requests sent by &lt;em&gt;step 2&lt;/em&gt;. When a request arrives, it checks which common &lt;code&gt;IDE&lt;/code&gt; process is currently open on the machine and runs a system command to open the corresponding &lt;code&gt;IDE&lt;/code&gt;. If none is found, it falls back to opening the file in Notepad.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;:::NOTE
+Just a quick gripe: why does it keep falling back to Notepad during my tests even though my IDE is open?
+:::&lt;/p&gt;
+&lt;h2&gt;A Simple Implementation&lt;/h2&gt;
+&lt;p&gt;Our current project uses &lt;code&gt;Ext&lt;/code&gt;. That old framework doesn&apos;t have &lt;code&gt;dev-tools&lt;/code&gt;, so tracking down page code is quite painful. I decided to build my own &lt;code&gt;ext-dev-tool&lt;/code&gt; plugin.&lt;/p&gt;
+&lt;p&gt;The overall flow is similar to the one above:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;In &lt;code&gt;dev&lt;/code&gt; mode, during &lt;code&gt;babel&lt;/code&gt; compilation, when encountering a &lt;code&gt;new&lt;/code&gt; component declaration or an &lt;code&gt;xtype&lt;/code&gt; node declaration, inject the current source line, column, and file path into the node metadata.&lt;/li&gt;
+&lt;li&gt;When the user triggers a &lt;code&gt;dev-tool&lt;/code&gt; lookup, use &lt;code&gt;closest()&lt;/code&gt; to find the nearest element and call &lt;code&gt;Ext.get(id)&lt;/code&gt; to get the component instance.&lt;/li&gt;
+&lt;li&gt;Look up the source location metadata injected in step 1 on the instance. If it isn&apos;t found, walk up to the parent node until reaching &lt;code&gt;body&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Have &lt;code&gt;webpack devserver&lt;/code&gt; receive the source location sent from step 3 and invoke the command line to open the file in &lt;code&gt;WebStorm&lt;/code&gt;.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;blockquote&gt;
+&lt;p&gt;&lt;code&gt;webstorm64.exe [--line &amp;lt;number&amp;gt;] [--column &amp;lt;number&amp;gt;] &amp;lt;path ...&amp;gt;&lt;/code&gt;&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;Our component declarations look roughly like this:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;xtype.png&quot; alt=&quot;xtype&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;A simple &lt;code&gt;babel&lt;/code&gt; plugin implementation for injection:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;babel.png&quot; alt=&quot;babel&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;As for having the &lt;code&gt;dev server&lt;/code&gt; accept requests, automatically open the IDE, and adapt the CLI arguments for passing files and &lt;code&gt;loc&lt;/code&gt; positions across different IDEs, I copied it straight from &lt;a href=&quot;https://github.com/yyx990803/launch-editor&quot;&gt;Vite&apos;s source implementation&lt;/a&gt;. Super convenient—thanks yyx!&lt;/p&gt;
+&lt;p&gt;In practice, roughly 70% of nodes can have source location info injected. The remaining 30% are created with statements too complex to bother injecting...&lt;/p&gt;
+</content:encoded></item><item><title>Automatically Analyzing the Impact Scope of Code Changes</title><link>https://dabuside.github.io/en/posts/dependency_analyze/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/dependency_analyze/</guid><description>dependency analyze</description><pubDate>Sat, 15 May 2021 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Introduction&lt;/h2&gt;
+&lt;p&gt;Large projects have far too many rules. Fixing a &lt;code&gt;bug&lt;/code&gt; requires writing up the root cause, the fix, test steps, impact scope, and whether you self-tested. Often a commit changes just a few lines of code, yet writing the commit description takes &lt;strong&gt;half an hour&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;For frontend changes, the rules for impact on other pages are defined like this:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;If you modify a global component in &lt;code&gt;common_components&lt;/code&gt;, you must test &lt;strong&gt;every page that references that component&lt;/strong&gt; and list all affected pages for QA.&lt;/li&gt;
+&lt;li&gt;If you only modify content within a single page, you only need to test that page.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The project directory structure looks roughly like this:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;src/
+├── common_components/
+│   ├── global_component1.js
+│   └── global_component2.js
+└── pages/
+    ├── page1/
+    │   ├── index.js
+    │   ├── local_component1.js
+    │   └── local_component2.js
+    └── page2/
+        ├── index.js
+        ├── local_component3.js
+        └── local_component4.js
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Problems&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;When a global component is referenced by many pages, looking them up manually is time-consuming and easy to miss something.&lt;/li&gt;
+&lt;li&gt;As pages are launched and retired, some global components end up with only 1 reference left and are no longer truly global. Developers and reviewers shouldn&apos;t have to waste time tracking down references for them.&lt;/li&gt;
+&lt;li&gt;Some developers bend the rules and use local components across pages—for example, &lt;code&gt;page1&lt;/code&gt; importing a &lt;code&gt;local_component&lt;/code&gt; from inside &lt;code&gt;page2&lt;/code&gt;&apos;s directory.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Approach&lt;/h2&gt;
+&lt;p&gt;Because the codebase is fairly consistent and uses &lt;code&gt;CommonJS&lt;/code&gt; for module imports, I wanted to write a tool to analyze these reference relationships and automatically output testing recommendations for code changes.&lt;/p&gt;
+&lt;p&gt;After some searching, I found a tool called &lt;a href=&quot;https://github.com/pahen/madge&quot;&gt;madge&lt;/a&gt; that automatically analyzes file dependency graphs for both &lt;code&gt;CJS&lt;/code&gt; and &lt;code&gt;ESM&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;./madge.png&quot; alt=&quot;Dependency graph visualization generated by madge&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Calling its &lt;code&gt;API&lt;/code&gt; directly returns a flat map of each file&apos;s direct dependencies:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;{
+  &quot;src/pages/page1/index.js&quot;: [
+    &quot;src/pages/page1/local_component1.js&quot;,
+    &quot;src/pages/page1/local_component2.js&quot;,
+    &quot;src/common_components/global_component1.js&quot;
+  ],
+  &quot;src/pages/page1/index.js&quot;: [
+    &quot;src/pages/page1/local_component3.js&quot;,
+    &quot;src/pages/page1/local_component4.js&quot;
+  ]
+}
+
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;We strip out style files (&lt;code&gt;css&lt;/code&gt;, &lt;code&gt;less&lt;/code&gt;) and assemble this map into reference chains. Depth-1 nodes represent direct references, while nodes at depth 2 and beyond represent indirect references.&lt;/p&gt;
+&lt;p&gt;This lets us trace from one or more modified files to the route pages ultimately affected.&lt;/p&gt;
+&lt;p&gt;Using the project&apos;s route table as the list of terminal nodes, whenever a reference chain resolves to one of those route files, we output the corresponding route name.&lt;/p&gt;
+&lt;p&gt;Each modified file then falls into one of three cases:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;One or more terminal route directories are found.&lt;/li&gt;
+&lt;li&gt;No file references it, or no route ultimately references it—meaning it may be an unused/redundant file, or its route entry was temporarily commented out.&lt;/li&gt;
+&lt;li&gt;A circular dependency is encountered; recursion stops so it can be investigated.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Pros:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Runs in the CI pipeline without affecting any existing functionality.&lt;/li&gt;
+&lt;li&gt;Automates part of the workflow, replacing manual change-impact writeups by commit authors with automated analysis and saving team time.&lt;/li&gt;
+&lt;li&gt;Language- and repository-agnostic. Adopting it in another product line only requires updating the function that outputs the route table.&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;Cons:&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Automation is still limited. It only automates part of the process—the tool outputs the routes analyzed as potentially affected, and a human still needs to judge the exact impact.&lt;/li&gt;
+&lt;li&gt;Some cases cannot be detected, such as global variables like &lt;code&gt;EXT&lt;/code&gt; or &lt;code&gt;window&lt;/code&gt;, so impact scope cannot be determined for them.&lt;/li&gt;
+&lt;li&gt;Dynamic imports such as &lt;code&gt;require(var)&lt;/code&gt; and &lt;code&gt;require.context()&lt;/code&gt; cannot be detected, leaving incomplete dependency data for those files.&lt;/li&gt;
+&lt;li&gt;Coarse granularity. Worth exploring whether impact analysis can be performed at the function or variable level—perhaps via instrumentation with Istanbul?&lt;/li&gt;
+&lt;/ol&gt;
+</content:encoded></item><item><title>A Brief Overview of Babel&apos;s Loose Mode</title><link>https://dabuside.github.io/en/posts/babel_loose_mode/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/babel_loose_mode/</guid><description>babel loose mode</description><pubDate>Wed, 20 Jan 2021 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Introduction&lt;/h2&gt;
+&lt;p&gt;We all know that &lt;code&gt;babel&lt;/code&gt; can transpile &lt;code&gt;es6&lt;/code&gt; code into &lt;code&gt;es5&lt;/code&gt; code. Its &lt;code&gt;presets&lt;/code&gt; offer two modes to choose from:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Normal mode (&lt;code&gt;loose: false&lt;/code&gt;), which compiles code as closely as possible to the &lt;code&gt;es6&lt;/code&gt; specification and preserves 99% semantic fidelity before and after transformation.&lt;/li&gt;
+&lt;li&gt;Loose mode (&lt;code&gt;loose: true&lt;/code&gt;), which compiles code into simpler &lt;code&gt;es5&lt;/code&gt; output.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Our project uses &lt;code&gt;loose: true&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;Let&apos;s walk through a concrete example.&lt;/p&gt;
+&lt;h2&gt;Native ES6&lt;/h2&gt;
+&lt;p&gt;Here is the &lt;code&gt;es6&lt;/code&gt; &lt;code&gt;class&lt;/code&gt; syntax:&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Output in the console: &lt;code&gt;x,y&lt;/code&gt;&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;pre&gt;&lt;code&gt;class Point {
+    constructor(x, y) {
+        this.x = x;
+        this.y = y;
+    }
+    toString() {
+        return `(${this.x}, ${this.y})`;
+    }
+}
+const point = new Point(1,2);
+
+// The ES6 specification stipulates that methods on a class are non-enumerable
+for( let i in point ) { console.log(i) } //x,y
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Loose Mode&lt;/h2&gt;
+&lt;p&gt;When transpiled with loose mode (&lt;code&gt;loose: true&lt;/code&gt;):&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Output in the console: &lt;code&gt;x,y,toString&lt;/code&gt;&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;pre&gt;&lt;code&gt;var Point = /*#__PURE__*/function () {
+  &quot;use strict&quot;;
+
+  function Point(x, y) {
+    this.x = x;
+    this.y = y;
+  }
+  var _proto = Point.prototype;
+  _proto.toString = function toString() {
+    return &quot;(&quot; + this.x + &quot;, &quot; + this.y + &quot;)&quot;;
+  };
+  return Point;
+}();
+var point = new Point(1, 2);
+
+for (var i in point) {
+  console.log(i);
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h2&gt;Strict Mode&lt;/h2&gt;
+&lt;p&gt;When transpiled with normal/strict mode (&lt;code&gt;loose: false&lt;/code&gt;):&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;Output in the console: &lt;code&gt;x,y&lt;/code&gt;&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;pre&gt;&lt;code&gt;function _typeof(o) { &quot;@babel/helpers - typeof&quot;; return _typeof = &quot;function&quot; == typeof Symbol &amp;amp;&amp;amp; &quot;symbol&quot; == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o &amp;amp;&amp;amp; &quot;function&quot; == typeof Symbol &amp;amp;&amp;amp; o.constructor === Symbol &amp;amp;&amp;amp; o !== Symbol.prototype ? &quot;symbol&quot; : typeof o; }, _typeof(o); }
+require(&quot;core-js/modules/es.symbol.js&quot;);
+require(&quot;core-js/modules/es.symbol.description.js&quot;);
+require(&quot;core-js/modules/es.symbol.iterator.js&quot;);
+require(&quot;core-js/modules/es.symbol.to-primitive.js&quot;);
+require(&quot;core-js/modules/es.error.cause.js&quot;);
+require(&quot;core-js/modules/es.array.concat.js&quot;);
+require(&quot;core-js/modules/es.array.iterator.js&quot;);
+require(&quot;core-js/modules/es.date.to-primitive.js&quot;);
+require(&quot;core-js/modules/es.number.constructor.js&quot;);
+require(&quot;core-js/modules/es.object.to-string.js&quot;);
+require(&quot;core-js/modules/es.string.iterator.js&quot;);
+require(&quot;core-js/modules/web.dom-collections.iterator.js&quot;);
+function _classCallCheck(a, n) { if (!(a instanceof n)) throw new TypeError(&quot;Cannot call a class as a function&quot;); }
+function _defineProperties(e, r) { for (var t = 0; t &amp;lt; r.length; t++) { var o = r[t]; o.enumerable = o.enumerable || !1, o.configurable = !0, &quot;value&quot; in o &amp;amp;&amp;amp; (o.writable = !0), Object.defineProperty(e, _toPropertyKey(o.key), o); } }
+function _createClass(e, r, t) { return r &amp;amp;&amp;amp; _defineProperties(e.prototype, r), t &amp;amp;&amp;amp; _defineProperties(e, t), Object.defineProperty(e, &quot;prototype&quot;, { writable: !1 }), e; }
+function _toPropertyKey(t) { var i = _toPrimitive(t, &quot;string&quot;); return &quot;symbol&quot; == _typeof(i) ? i : i + &quot;&quot;; }
+function _toPrimitive(t, r) { if (&quot;object&quot; != _typeof(t) || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || &quot;default&quot;); if (&quot;object&quot; != _typeof(i)) return i; throw new TypeError(&quot;@@toPrimitive must return a primitive value.&quot;); } return (&quot;string&quot; === r ? String : Number)(t); }
+var Point = /*#__PURE__*/function () {
+  &quot;use strict&quot;;
+
+  function Point(x, y) {
+    _classCallCheck(this, Point);
+    this.x = x;
+    this.y = y;
+  }
+  return _createClass(Point, [{
+    key: &quot;toString&quot;,
+    value: function toString() {
+      return &quot;(&quot;.concat(this.x, &quot;, &quot;).concat(this.y, &quot;)&quot;);
+    }
+  }]);
+}();
+var point = new Point(1, 2);
+for (var i in point) {
+  console.log(i);
+}
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;&lt;a href=&quot;https://babeljs.io/repl#?browsers=ie%2011&amp;amp;build=&amp;amp;builtIns=usage&amp;amp;corejs=3.21&amp;amp;spec=false&amp;amp;loose=false&amp;amp;code_lz=MYGwhgzhAEAKD2BLAdgF2gbwFDV9Y8yEqATgK7CrwkAUAHgDTQCeAlJjnl6gBaIQA6OtAC80OgG5OXXL34DmollK4BfadCoBlUigDmNdthl4SAU1RkSyaAAMaAEgxzBdVUycuFq1rZV51dQIidAAHJDQlZDMAdzgI1BoARgYAJlYpLAAzahpoEAtoRCKbcJR0I3xCCHgCgRB4A0R2VWggA&amp;amp;debug=false&amp;amp;forceAllTransforms=false&amp;amp;modules=false&amp;amp;shippedProposals=false&amp;amp;evaluate=false&amp;amp;fileSize=false&amp;amp;timeTravel=false&amp;amp;sourceType=script&amp;amp;lineWrap=false&amp;amp;presets=env%2Cstage-3&amp;amp;prettier=false&amp;amp;targets=&amp;amp;version=7.24.10&amp;amp;externalPlugins=%40babel%2Fplugin-transform-parameters%407.23.3&amp;amp;assumptions=%7B%7D&quot;&gt;repl-link&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;As we can see, loose mode produces simpler &lt;code&gt;es5&lt;/code&gt; code, though with subtle differences from the specification. Normal mode translates those method definitions into &lt;code&gt;Object.defineProperty&lt;/code&gt; calls and marks them non-enumerable, producing the exact same result as running the &lt;code&gt;es6&lt;/code&gt; code directly.&lt;/p&gt;
+&lt;h2&gt;Summary&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;loose&lt;/code&gt; mode produces simpler code—similar to hand-written &lt;code&gt;es6&lt;/code&gt;—with higher runtime efficiency. However, if the project later switches to native &lt;code&gt;es6&lt;/code&gt;, unexpected &lt;strong&gt;bugs&lt;/strong&gt; may appear.&lt;/li&gt;
+&lt;li&gt;Normal mode uses more complex &lt;code&gt;es5&lt;/code&gt; code to emulate the &lt;code&gt;es6&lt;/code&gt; specification, with slightly lower runtime efficiency, but behavior remains largely consistent if the project later runs as native &lt;code&gt;es6&lt;/code&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+</content:encoded></item><item><title>Using JSX in Ext</title><link>https://dabuside.github.io/en/posts/jsx_in_ext_docs/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/jsx_in_ext_docs/</guid><description>Using JSX in Ext</description><pubDate>Thu, 30 Apr 2020 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Preface&lt;/h2&gt;
+&lt;p&gt;The Ext framework is really unpleasant to use...&lt;/p&gt;
+&lt;p&gt;Normally you render a form with a huge block of &lt;code&gt;json&lt;/code&gt;. As a format, &lt;code&gt;json&lt;/code&gt; is terrible for humans—as soon as there&apos;s a bit more content, it makes your eyes spin.&lt;/p&gt;
+&lt;p&gt;For example, here is the &lt;code&gt;json&lt;/code&gt; declaration for a simple &lt;code&gt;radiogroup&lt;/code&gt;. It&apos;s already dizzying to read:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;form.items = [{
+  xtype: &quot;RadioGroup&quot;,
+  itemId: &quot;ext-jsx&quot;,
+  vmodel: long_varable_name,
+  name: _(&apos;nice boat&apos;),
+  items: [{
+    xtype: &quot;Radio&quot;,
+    checkedValue: &quot;A&quot;,
+    defaultChecked: true
+  }, {
+    xtype: &quot;Radio&quot;,
+    checkedValue: &quot;B&quot;
+  }, {
+    xtype: &quot;Radio&quot;,
+    checkedValue: &quot;C&quot;
+  }, {
+    xtype: &quot;RadioGroup&quot;,
+    items: [{
+      xtype: &quot;Radio&quot;,
+      checkedValue: &quot;D&quot;
+    }, {
+      xtype: &quot;Radio&quot;,
+      checkedValue: &quot;E&quot;,
+      items: [{
+        xtype: &quot;myCustomInnerXtype&quot;
+      }]
+    }]
+  }]
+}, new Grid({
+  ext_in_jsx: &apos;awesome&apos;
+})];
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;At my previous job I used &lt;code&gt;react&lt;/code&gt;, and I still think an &lt;code&gt;html&lt;/code&gt;-like syntax is by far the best way to describe a page.&lt;/p&gt;
+&lt;p&gt;If we write the same &lt;code&gt;json&lt;/code&gt; above using &lt;code&gt;jsx&lt;/code&gt; syntax, it only takes 14 lines—more than half as short!&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;form.items =
+&amp;lt;&amp;gt;
+  &amp;lt;RadioGroup itemId=&quot;ext-jsx&quot; vmodel={long_varable_name} name={_(&apos;nice boat&apos;)}&amp;gt;
+    &amp;lt;Radio checkedValue=&quot;A&quot; defaultChecked&amp;gt;&amp;lt;/Radio&amp;gt;
+    &amp;lt;Radio checkedValue=&quot;B&quot;&amp;gt;&amp;lt;/Radio&amp;gt;
+    &amp;lt;Radio checkedValue=&quot;C&quot;&amp;gt;&amp;lt;/Radio&amp;gt;
+    // i am comment
+    &amp;lt;RadioGroup&amp;gt;
+      &amp;lt;Radio checkedValue=&quot;D&quot;&amp;gt;&amp;lt;/Radio&amp;gt;
+      &amp;lt;Radio checkedValue=&quot;E&quot;&amp;gt;&amp;lt;myCustomInnerXtype/&amp;gt;&amp;lt;/Radio&amp;gt;
+    &amp;lt;/RadioGroup&amp;gt;
+  &amp;lt;/RadioGroup&amp;gt;
+  {new Grid({ext_in_jsx: &apos;awesome&apos;})}
+&amp;lt;/&amp;gt;
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;So I wrote a &lt;code&gt;babel&lt;/code&gt; plugin that compiles &lt;code&gt;jsx&lt;/code&gt; syntax into the &lt;code&gt;json&lt;/code&gt; object format used for rendering forms in &lt;code&gt;Ext&lt;/code&gt;.&lt;/p&gt;
+&lt;h2&gt;Preview&lt;/h2&gt;
+&lt;p&gt;&lt;img src=&quot;preview.en.png&quot; alt=&quot;preview&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Try It Online&lt;/h2&gt;
+&lt;p&gt;&lt;a href=&quot;https://dabuside.github.io/jsx_in_ext/&quot;&gt;https://dabuside.github.io/jsx_in_ext/&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;::github{repo=&quot;dabuside/jsx_in_ext&quot;}&lt;/p&gt;
+</content:encoded></item><item><title>Handwritten Digit Recognition Purely in the Browser</title><link>https://dabuside.github.io/en/posts/mnist_broswer_docs/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/mnist_broswer_docs/</guid><description>Pure browser-based MNIST handwritten digit recognition</description><pubDate>Thu, 30 Nov 2017 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Preface&lt;/h2&gt;
+&lt;p&gt;Our team asked everyone to learn AI.&lt;/p&gt;
+&lt;p&gt;I learned a bit of &lt;a href=&quot;https://cs231n.stanford.edu/index.html&quot;&gt;Computer Vision&lt;/a&gt; and &lt;a href=&quot;https://www.tensorflow.org/js&quot;&gt;TensorFlow&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;In the spirit of trying it out, I used &lt;code&gt;tfjs&lt;/code&gt; to build a handwritten digit recognizer that runs purely in the browser.&lt;/p&gt;
+&lt;p&gt;Both training and prediction are performed entirely on the client side.&lt;/p&gt;
+&lt;h2&gt;Preview&lt;/h2&gt;
+&lt;p&gt;&lt;img src=&quot;preview.gif&quot; alt=&quot;preview&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Try It Online&lt;/h2&gt;
+&lt;p&gt;&lt;a href=&quot;https://dabuside.github.io/mnist-browser/&quot;&gt;https://dabuside.github.io/mnist-browser/&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;::github{repo=&quot;dabuside/mnist-browser&quot;}&lt;/p&gt;
+</content:encoded></item></channel></rss>

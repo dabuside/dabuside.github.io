@@ -1,73 +1,73 @@
-<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>dabuside</title><description>blog</description><link>https://dabuside.github.io/</link><language>en</language><item><title>10000+ 词条的大项目是如何大做国际化的</title><link>https://dabuside.github.io/posts/i18n_for_big_project/</link><guid isPermaLink="true">https://dabuside.github.io/posts/i18n_for_big_project/</guid><description>i18n for big project</description><pubDate>Sun, 11 Aug 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;简介&lt;/h2&gt;
-&lt;p&gt;国际化通常被写为“i18n”（18 是英文单词 Internationalization 中“i”和“n”之间的字母数），是指采用特定实践来设计和开发应用程序，以便简化针对不同国家/地区、语言和文化的本地化工作。&lt;/p&gt;
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>dabuside</title><description>blog</description><link>https://dabuside.github.io/</link><language>en</language><item><title>How a Large Project with 10,000+ Strings Handles Internationalization</title><link>https://dabuside.github.io/en/posts/i18n_for_big_project/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/i18n_for_big_project/</guid><description>i18n for big project</description><pubDate>Sun, 11 Aug 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Introduction&lt;/h2&gt;
+&lt;p&gt;Internationalization is commonly abbreviated as &quot;i18n&quot; (18 is the number of letters between &quot;i&quot; and &quot;n&quot; in the English word &lt;em&gt;Internationalization&lt;/em&gt;). It refers to the practice of designing and developing applications so that localization for different countries/regions, languages, and cultures is straightforward.&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;项目中文本部分是这样进行 &lt;code&gt;i18n&lt;/code&gt; 翻译的&lt;/p&gt;
+&lt;p&gt;Here is how text in the project is translated for &lt;code&gt;i18n&lt;/code&gt;&lt;/p&gt;
 &lt;/blockquote&gt;
 &lt;ol&gt;
-&lt;li&gt;将所有文本、标点符号，嵌套为国际化翻译函数，如&lt;code&gt;const enableText = $i(&apos;启用&apos;)&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;使用&lt;code&gt;CLI&lt;/code&gt;命令行工具，工具基于&lt;code&gt;AST&lt;/code&gt;语法分析，提取所有被国际化函数包裹的词条，如上述中的&lt;code&gt;启用&lt;/code&gt;文本会被提取&lt;/li&gt;
-&lt;li&gt;将需要翻译的词条提供给翻译人员进行翻译，得到&lt;code&gt;json&lt;/code&gt;词条对照表，如&lt;code&gt;const en_us = {&quot;启用&quot;: &quot;enable&quot;}&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;运行时翻译函数将对应文本根据语言环境信息翻译到对应语言&lt;/li&gt;
+&lt;li&gt;Wrap all text and punctuation inside the internationalization translation function, e.g. &lt;code&gt;const enableText = $i(&apos;启用&apos;)&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Use a &lt;code&gt;CLI&lt;/code&gt; tool that performs &lt;code&gt;AST&lt;/code&gt; parsing to extract all message strings wrapped by the translation function—in the example above, the text &lt;code&gt;启用&lt;/code&gt; is extracted.&lt;/li&gt;
+&lt;li&gt;Hand the extracted strings to translators to produce a &lt;code&gt;json&lt;/code&gt; lookup table, e.g. &lt;code&gt;const en_us = {&quot;启用&quot;: &quot;enable&quot;}&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;At runtime, the translation function converts each piece of text into the corresponding language based on the current locale.&lt;/li&gt;
 &lt;/ol&gt;
 &lt;p&gt;:::important
-本文国际化标准来自于 &lt;a href=&quot;https://unicode-org.github.io/icu/userguide/format_parse/messages/&quot;&gt;ICU Message&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;Chrome, macOS, iOS等产品均采用此标准
+The internationalization standard used in this article comes from &lt;a href=&quot;https://unicode-org.github.io/icu/userguide/format_parse/messages/&quot;&gt;ICU Message&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;Products such as Chrome, macOS, and iOS all adopt this standard.
 :::&lt;/p&gt;
-&lt;h2&gt;词条与代码耦合&lt;/h2&gt;
-&lt;p&gt;初期为了便捷编码，直接采用&lt;strong&gt;中文key&lt;/strong&gt;当作语言的词条。这个做法最大的问题在于更新文案需要重新构建。&lt;/p&gt;
-&lt;p&gt;举个例子，假设产品需要将内置的策略名称显示，从&lt;strong&gt;内置策略&lt;/strong&gt;改为&lt;strong&gt;默认策略&lt;/strong&gt;，即修改代码文件&lt;/p&gt;
+&lt;h2&gt;Coupling Between Message Strings and Code&lt;/h2&gt;
+&lt;p&gt;Early on, for coding convenience, we directly used &lt;strong&gt;Chinese keys&lt;/strong&gt; as the translation keys. The biggest problem with this approach is that updating copy requires rebuilding the project.&lt;/p&gt;
+&lt;p&gt;For example, suppose product wants to change the display name of a built-in policy from &lt;strong&gt;内置策略&lt;/strong&gt; (&quot;built-in policy&quot;) to &lt;strong&gt;默认策略&lt;/strong&gt; (&quot;default policy&quot;). That requires editing the source file from:&lt;/p&gt;
 &lt;p&gt;&lt;code&gt;const policyName = $i(&apos;内置策略&apos;)&lt;/code&gt;&lt;/p&gt;
 &lt;p&gt;to&lt;/p&gt;
 &lt;p&gt;&lt;code&gt;const policyName = $i(&apos;默认策略&apos;)&lt;/code&gt;&lt;/p&gt;
-&lt;p&gt;再重新构建修改词条包方可上线。这样使得词条与代码耦合。&lt;/p&gt;
-&lt;p&gt;基于此场景，我们引入了 ICU 规范，剥离词条信息与代码文件。我们将&lt;strong&gt;key&lt;/strong&gt;从&lt;strong&gt;中文&lt;/strong&gt;换成&lt;strong&gt;id&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;and then rebuilding the updated message package before releasing. This tightly couples the translation strings to the code.&lt;/p&gt;
+&lt;p&gt;To solve this, we adopted the ICU specification and decoupled message strings from code files by switching &lt;strong&gt;keys&lt;/strong&gt; from &lt;strong&gt;Chinese text&lt;/strong&gt; to &lt;strong&gt;IDs&lt;/strong&gt;:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;const policyName = $i(&apos;cloudproduct.moudlesA.pageA.default_policy_name&apos;)
 
-词条文件
+Message file
 cloudproduct.moudlesA.pageA.default_policy_name = 默认策略
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;不过这种做法的缺点也是相当明显的（研发效能负提升，研发，翻译协作效能提升，国际化支持程度好）&lt;/p&gt;
+&lt;p&gt;However, the drawbacks of this approach are also quite obvious (lower day-to-day engineering efficiency, better collaboration efficiency between engineering and translation, and strong internationalization support):&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;页面多的情况下，根据中文词条找代码位置很麻烦，因为只能搜到词条文件，然后再用词条信息去搜索代码&lt;/li&gt;
-&lt;li&gt;代码文件里面没有中文，有时候看到代码不知道是干嘛的&lt;/li&gt;
-&lt;li&gt;开发人员要给每个词条，想一个有语义化的词条名&lt;/li&gt;
+&lt;li&gt;When there are many pages, finding where a Chinese string is used in code is tedious—you can only search the message file first and then search the codebase for its ID.&lt;/li&gt;
+&lt;li&gt;There is no Chinese text in source files, so sometimes it is hard to tell what a piece of code is displaying just by reading it.&lt;/li&gt;
+&lt;li&gt;Developers have to come up with a meaningful, semantic key name for every single message string.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2&gt;单复数&lt;/h2&gt;
+&lt;h2&gt;Singular and Plural&lt;/h2&gt;
 &lt;blockquote&gt;
-&lt;p&gt;什么是复数问题？动态数量关系带来语言单复数问题。&lt;/p&gt;
+&lt;p&gt;What is the pluralization problem? Dynamic quantities introduce grammatical singular/plural forms across languages.&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;英语具有较好的语法容错，单复数例子较为简单，如下：&lt;/p&gt;
+&lt;p&gt;English has relatively forgiving grammar, so singular and plural examples are straightforward:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;code&gt;你的学生有1支新铅笔。&lt;/code&gt; ==&amp;gt; &lt;code&gt;Your student has 1 new pencil.&lt;/code&gt;&lt;/li&gt;
 &lt;li&gt;&lt;code&gt;你的学生有2支新铅笔。&lt;/code&gt; ==&amp;gt; &lt;code&gt;Your student has 2 new pencils.&lt;/code&gt;&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;下面是法语的单复数例子（以法语为代表的印欧语系中，名词的单数和复数形式的阴阳性不一样，随之修饰的冠词、形容词的阴阳性也需要保持一致）：&lt;/p&gt;
+&lt;p&gt;Below is a French example (in Indo-European languages such as French, singular and plural nouns interact with grammatical gender, and modifying articles and adjectives must agree with both gender and number):&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;&lt;code&gt;你的学生有1支新铅笔。&lt;/code&gt; ==&amp;gt; &lt;code&gt;Votre élève a un nouveau crayon.&lt;/code&gt;&lt;/li&gt;
 &lt;li&gt;&lt;code&gt;你的学生有2支新铅笔。&lt;/code&gt; ==&amp;gt; &lt;code&gt;Votre élève a deux nouveaux crayons.&lt;/code&gt;&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;复数词条必须使用一种国际通用的标准文本格式，该语法格式为 Unicode 基金会维护的 &lt;a href=&quot;https://unicode-org.github.io/icu/userguide/format_parse/messages/&quot;&gt;ICU Message&lt;/a&gt;，可以跨编程语言使用，其遵循 &lt;a href=&quot;http://cldr.unicode.org/index&quot;&gt;CLDR&lt;/a&gt; 定义的多语言复数规则。&lt;/p&gt;
+&lt;p&gt;Pluralized messages must use an internationally standardized text format. This syntax is &lt;a href=&quot;https://unicode-org.github.io/icu/userguide/format_parse/messages/&quot;&gt;ICU Message&lt;/a&gt;, maintained by the Unicode Consortium. It works across programming languages and follows the multilingual plural rules defined by &lt;a href=&quot;http://cldr.unicode.org/index&quot;&gt;CLDR&lt;/a&gt;.&lt;/p&gt;
 &lt;p&gt;:::note
-根据 CLDR 复数规则，中文并没有单复数问题。
+According to CLDR plural rules, Chinese does not have singular/plural inflection.
 :::&lt;/p&gt;
-&lt;h3&gt;单变量&lt;/h3&gt;
-&lt;p&gt;词条如下：&lt;/p&gt;
+&lt;h3&gt;Single Variable&lt;/h3&gt;
+&lt;p&gt;Message string:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;select = &apos;select {count, plural, one {one message} other {# messages}}.&apos;,
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;模板如下：&lt;/p&gt;
+&lt;p&gt;Template:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;{{ $i(&apos;select&apos;, { count: 0 }) }}&amp;lt;/p&amp;gt;
 &amp;lt;p&amp;gt;{{ $i(&apos;select&apos;, { count: 1 }) }}&amp;lt;/p&amp;gt;
 &amp;lt;p&amp;gt;{{ $i(&apos;select&apos;, { count: 2 }) }}&amp;lt;/p&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;输出如下：&lt;/p&gt;
+&lt;p&gt;Output:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;select 0 messages.&amp;lt;/p&amp;gt;
 &amp;lt;p&amp;gt;select one message.&amp;lt;/p&amp;gt;
 &amp;lt;p&amp;gt;select 2 messages.&amp;lt;/p&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h3&gt;多变量&lt;/h3&gt;
-&lt;p&gt;其实多变量和单变量是一样的，并没什么区别。&lt;/p&gt;
-&lt;p&gt;词条如下：&lt;/p&gt;
+&lt;h3&gt;Multiple Variables&lt;/h3&gt;
+&lt;p&gt;Multiple variables work essentially the same way as a single variable, with no real difference.&lt;/p&gt;
+&lt;p&gt;Message string:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;fruit =  
       {name}, you have { numPears, plural, 
         one {one pear} 
@@ -77,46 +77,46 @@ cloudproduct.moudlesA.pageA.default_policy_name = 默认策略
         other {# apples}
       }.
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;模板如下：&lt;/p&gt;
+&lt;p&gt;Template:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;{{ $i(&apos;fruit&apos;, { name: &apos;Jack&apos;, numPears: 0, numApples: 0 }) }}&amp;lt;/p&amp;gt;
 &amp;lt;p&amp;gt;{{ $i(&apos;fruit&apos;, { name: &apos;Lucy&apos;, numPears: 1, numApples: 1 }) }}&amp;lt;/p&amp;gt;
 &amp;lt;p&amp;gt;{{ $i(&apos;fruit&apos;, { name: &apos;David&apos;, numPears: 2, numApples: 2 }) }}&amp;lt;/p&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;输出如下：&lt;/p&gt;
+&lt;p&gt;Output:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;Jack, you have 0 pears, I have 0 apples.&amp;lt;/p&amp;gt;
 &amp;lt;p&amp;gt;Lucy, you have one pear, I have one apple.&amp;lt;/p&amp;gt;
 &amp;lt;p&amp;gt;David, you have 2 pears, I have 2 apples.&amp;lt;/p&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;上下文语境&lt;/h2&gt;
-&lt;h3&gt;一词多义&lt;/h3&gt;
+&lt;h2&gt;Context&lt;/h2&gt;
+&lt;h3&gt;Multiple Meanings for One Term&lt;/h3&gt;
 &lt;p&gt;:::note
-相同中文，对应的译文会有差别。
+The same Chinese text can require different translations depending on context.
 :::&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;./enable.png&quot; alt=&quot;img&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;在国际化过程中，一词多义的现象往往会带来翻译和理解上的挑战。例如，中文的“启用”在翻译成英文时，可以对应为“enable”或“enabled”，但两者表达的意义有所不同。&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;./enable.en.png&quot; alt=&quot;Action and status labels using the Chinese term for enable&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;In internationalization, polysemy often creates translation and comprehension challenges. For example, the Chinese word &quot;启用&quot; can translate into English as either &quot;enable&quot; or &quot;enabled&quot;, which convey different meanings:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;enable: 作为动词，表示执行“启用”这一动作。即图中操作栏动作对应的译文&lt;/li&gt;
-&lt;li&gt;enabled: 作为形容词，表示“启用”的状态。即图中状栏对应的译文&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;enable&lt;/code&gt;: as a verb, representing the action of turning something on—this corresponds to the action button in the operations column of the screenshot.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;enabled&lt;/code&gt;: as an adjective, representing the state of being turned on—this corresponds to the status column of the screenshot.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;因此，在国际化过程中，准确区分“启用”在不同语境下的含义，选择恰当的翻译方式，能够帮助用户更好地理解并使用产品功能。&lt;/p&gt;
-&lt;h3&gt;阅读习惯&lt;/h3&gt;
+&lt;p&gt;Therefore, accurately distinguishing the meaning of &quot;启用&quot; in different contexts and choosing the right translation helps users better understand and use product features.&lt;/p&gt;
+&lt;h3&gt;Reading Habits&lt;/h3&gt;
 &lt;p&gt;:::note
-对于英文排版，符号（如半角逗号，半角句号）数字，后面都是会跟上一个空格的。中文符号（如全角逗号，全角句号）后面一般不会有空格。
+In English typography, punctuation marks (such as half-width commas and periods) and numbers are followed by a space. In Chinese typography, punctuation marks (such as full-width commas and periods) are generally not followed by a space.
 :::&lt;/p&gt;
 &lt;blockquote&gt;
 &lt;p&gt;Safety starts with understanding how developers collect and share your data. Data privacy and security practices may vary based on your use, region, and age. The developer provided this information and may update it over time.&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;如果英文符号之间没有空格，那么阅读效果会很差&lt;/p&gt;
+&lt;p&gt;Without spaces after English punctuation, readability drops sharply:&lt;/p&gt;
 &lt;blockquote&gt;
 &lt;p&gt;Safety starts with understanding how developers collect and share your data.Data privacy and security practices may vary based on your use,region,and age.The developer provided this information and may update it over time.&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;h2&gt;转义&lt;/h2&gt;
-&lt;p&gt;&lt;img src=&quot;google.png&quot; alt=&quot;google&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Escaping&lt;/h2&gt;
+&lt;p&gt;&lt;img src=&quot;google.png&quot; alt=&quot;Google mission statement with differently colored words&quot; /&gt;&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;截取至 &lt;a href=&quot;https://about.google/&quot;&gt;google about&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;Screenshot taken from &lt;a href=&quot;https://about.google/&quot;&gt;google about&lt;/a&gt;&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;上述语句需要国际化，其中麻烦的点在于一句话中有好几个单词的颜色是不同的。处理方式有下面几种。&lt;/p&gt;
-&lt;h3&gt;词条拼接&lt;/h3&gt;
+&lt;p&gt;The sentence above needs to be internationalized, and the tricky part is that several words in the same sentence have different colors. There are a few ways to handle this.&lt;/p&gt;
+&lt;h3&gt;Concatenating Message Strings&lt;/h3&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;
     &amp;lt;span class=&quot;part1&quot;&amp;gt;{$i(&apos;part1&apos;)}&amp;lt;/span&amp;gt;
     &amp;lt;span class=&quot;part2&quot;&amp;gt;{$i(&apos;part2&apos;)}&amp;lt;/span&amp;gt;
@@ -128,7 +128,7 @@ cloudproduct.moudlesA.pageA.default_policy_name = 默认策略
     &amp;lt;span class=&quot;part3&quot;&amp;gt;{$i(&apos;part8&apos;)}&amp;lt;/span&amp;gt;
 &amp;lt;/p&amp;gt;
 
-// 词条文件
+// Message file
 part1 = Our mission is to
 part2 = organise
 part3 = the world’s
@@ -138,31 +138,31 @@ part6 = universally accessible
 part7 = and
 part8 = useful.
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;这种方式有一些弊端&lt;/p&gt;
+&lt;p&gt;This approach has several drawbacks:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;词条之间互相没有关联性，单词翻译是ok的，如果合成一个句子，很可能有语法错误&lt;/li&gt;
-&lt;li&gt;词条可维护性很差&lt;/li&gt;
+&lt;li&gt;The fragments are disconnected from one another; each word may translate fine on its own, yet combining them into a sentence often produces grammatical errors.&lt;/li&gt;
+&lt;li&gt;Message maintainability is poor.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;h3&gt;词条嵌入html代码&lt;/h3&gt;
+&lt;h3&gt;Embedding HTML in Message Strings&lt;/h3&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;p&amp;gt;
     { $i(&apos;about.google&apos;) }
 &amp;lt;/p&amp;gt;
 
-// 词条文件
+// Message file
 about.google = &amp;lt;span&amp;gt;Our mission is to&amp;lt;/span&amp;gt; &amp;lt;span style=&quot;color:red&quot;&amp;gt;organise&amp;lt;/span&amp;gt; &amp;lt;span&amp;gt;the world’s&amp;lt;/span&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;这种方式弊端更明显&lt;/p&gt;
+&lt;p&gt;The drawbacks of this approach are even more glaring:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;翻译人员在翻译的过程中如果不小心修改了&lt;code&gt;html&lt;/code&gt;代码，十分容易出现渲染失败。&lt;/li&gt;
-&lt;li&gt;词条中涉及html代码，还会涉及解析、转义、xss等问题。&lt;/li&gt;
-&lt;li&gt;词条可维护性很差&lt;/li&gt;
+&lt;li&gt;If translators accidentally alter the &lt;code&gt;html&lt;/code&gt; markup during translation, rendering can easily break.&lt;/li&gt;
+&lt;li&gt;Including HTML in message strings introduces parsing, escaping, and XSS concerns.&lt;/li&gt;
+&lt;li&gt;Message maintainability is poor.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;&lt;img src=&quot;wecom.png&quot; alt=&quot;wecom&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;wecom.png&quot; alt=&quot;Improperly escaped characters in the English version of WeCom&quot; /&gt;&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;企业微信英文版错误处理的转义字符&lt;/p&gt;
+&lt;p&gt;Improperly handled escape characters in the English version of WeCom&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;h3&gt;翻译插值&lt;/h3&gt;
-&lt;p&gt;为了解决上述场景，我们研发了一个翻译插值组件&lt;/p&gt;
+&lt;h3&gt;Translation Interpolation&lt;/h3&gt;
+&lt;p&gt;To address the scenarios above, we built a translation interpolation component:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;i18n-intl key=&quot;about.google&quot; tag=&quot;p&quot;&amp;gt;
     &amp;lt;template #part1&amp;gt;
         &amp;lt;span class=&quot;part1&quot;&amp;gt;$i(&apos;part1&apos;)&amp;lt;/span&amp;gt;
@@ -190,7 +190,7 @@ about.google = &amp;lt;span&amp;gt;Our mission is to&amp;lt;/span&amp;gt; &amp;l
 &amp;lt;/i18n-intl&amp;gt;
 
 
-// 词条文件
+// Message file
 about.google = {part1}{part2}{part3}{part4}{part5}{part6}{part7}{part8}
 part1 = Our mission is to
 part2 = organise
@@ -202,15 +202,15 @@ part7 = and
 part8 = useful.
 &lt;/code&gt;&lt;/pre&gt;
 &lt;blockquote&gt;
-&lt;p&gt;实际运行效果与词条嵌入html场景一致&lt;/p&gt;
+&lt;p&gt;The runtime result matches embedding HTML in message strings.&lt;/p&gt;
 &lt;/blockquote&gt;
 &lt;ul&gt;
-&lt;li&gt;词条之间有关联性，单词翻译是ok的，句子翻译ok，可维护性好&lt;/li&gt;
-&lt;li&gt;词条不涉及html内容，翻译只需关注内容，无需在意表现形式&lt;/li&gt;
+&lt;li&gt;The fragments remain connected: individual translations work, full-sentence translations work, and maintainability is high.&lt;/li&gt;
+&lt;li&gt;No HTML appears inside message strings, so translators only need to focus on the content instead of presentation details.&lt;/li&gt;
 &lt;/ul&gt;
-</content:encoded></item><item><title>Vue文件是如何在浏览器中“运行”的</title><link>https://dabuside.github.io/posts/vue_compiler_template/</link><guid isPermaLink="true">https://dabuside.github.io/posts/vue_compiler_template/</guid><description>vue compiler for template</description><pubDate>Sun, 04 Aug 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;引言&lt;/h2&gt;
-&lt;p&gt;在&lt;code&gt;Vue&lt;/code&gt;项目中，&lt;code&gt;.vue&lt;/code&gt;文件是最常见的组件定义方式，它将HTML、CSS和JavaScript整合到一个单一文件中，使开发和维护变得更加方便。然而，浏览器并不能直接理解&lt;code&gt;.vue&lt;/code&gt;文件，因此需要将其编译成标准的&lt;code&gt;JavaScript&lt;/code&gt;文件，才能在浏览器中运行。本文将深入探讨&lt;code&gt;Vue.js&lt;/code&gt;的编译过程，揭示&lt;code&gt;.vue&lt;/code&gt;文件是如何被转换为可以在浏览器中执行的&lt;code&gt;JavaScript&lt;/code&gt;代码的，从而帮助读者更好地理解和掌握&lt;code&gt;Vue.js&lt;/code&gt;的内部工作机制。&lt;/p&gt;
+</content:encoded></item><item><title>How Vue Files &quot;Run&quot; in the Browser</title><link>https://dabuside.github.io/en/posts/vue_compiler_template/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/vue_compiler_template/</guid><description>Vue compiler for templates</description><pubDate>Sun, 04 Aug 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Introduction&lt;/h2&gt;
+&lt;p&gt;In &lt;code&gt;Vue&lt;/code&gt; projects, &lt;code&gt;.vue&lt;/code&gt; files are the most common way to define components. They bundle HTML, CSS, and JavaScript into a single file, making development and maintenance much more convenient. However, browsers cannot understand &lt;code&gt;.vue&lt;/code&gt; files directly, so they must be compiled into standard &lt;code&gt;JavaScript&lt;/code&gt; before running in the browser. This post takes a deep look at &lt;code&gt;Vue.js&lt;/code&gt;&apos;s compilation pipeline and explains how a &lt;code&gt;.vue&lt;/code&gt; file gets transformed into executable &lt;code&gt;JavaScript&lt;/code&gt; code, helping you better understand how &lt;code&gt;Vue.js&lt;/code&gt; works under the hood.&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;script setup&amp;gt;
 import { ref } from &apos;vue&apos;
 
@@ -222,17 +222,17 @@ const msg = ref(&apos;Hello World!&apos;)
   &amp;lt;input v-model=&quot;msg&quot; /&amp;gt;
 &amp;lt;/template&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;template 编译流程&lt;/h2&gt;
-&lt;p&gt;编译器其实只是一段程序，它用来将“一种语言 A”翻译成“另外一种语言 B”​。其中，语言 A 通常叫作源代码&lt;code&gt;source code&lt;/code&gt;​，语言 B 通常叫作目标代码&lt;code&gt;object code&lt;/code&gt; 或 &lt;code&gt;target code&lt;/code&gt;​。编译器将源代码翻译为目标代码的过程叫作编译&lt;code&gt;compile&lt;/code&gt;。&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;./chart.png&quot; alt=&quot;i&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;可以看到，&lt;code&gt;Vue.js&lt;/code&gt;模板编译器的目标代码其实就是&lt;strong&gt;渲染函数&lt;/strong&gt;。
-详细而言，&lt;/p&gt;
+&lt;h2&gt;Template Compilation Pipeline&lt;/h2&gt;
+&lt;p&gt;A compiler is simply a program that translates &quot;language A&quot; into &quot;language B&quot;. Language A is typically called the &lt;code&gt;source code&lt;/code&gt;, and language B is called the &lt;code&gt;object code&lt;/code&gt; or &lt;code&gt;target code&lt;/code&gt;. The process of translating source code into target code is called compilation (&lt;code&gt;compile&lt;/code&gt;).&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;./chart.en.png&quot; alt=&quot;Vue template compilation flowchart&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;As you can see, the target code of the &lt;code&gt;Vue.js&lt;/code&gt; template compiler is actually a &lt;strong&gt;render function&lt;/strong&gt;.
+More specifically:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;&lt;code&gt;Vue.js&lt;/code&gt; 模板编译器会首先对模板进行词法分析和语法分析，得到模板 &lt;code&gt;AST&lt;/code&gt;。&lt;/li&gt;
-&lt;li&gt;接着，将模板 &lt;code&gt;AST &lt;/code&gt;转换&lt;code&gt;transform&lt;/code&gt;成 &lt;code&gt;JavaScript AST&lt;/code&gt;。&lt;/li&gt;
-&lt;li&gt;最后，根据 &lt;code&gt;JavaScript AST&lt;/code&gt; 生成 &lt;code&gt;JavaScript&lt;/code&gt; 代码，即渲染函数代码。&lt;/li&gt;
+&lt;li&gt;The &lt;code&gt;Vue.js&lt;/code&gt; template compiler first performs lexical analysis and syntax analysis on the template to produce a template &lt;code&gt;AST&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Next, it transforms (&lt;code&gt;transform&lt;/code&gt;) the template &lt;code&gt;AST&lt;/code&gt; into a &lt;code&gt;JavaScript AST&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Finally, it generates &lt;code&gt;JavaScript&lt;/code&gt; code—the render function—from the &lt;code&gt;JavaScript AST&lt;/code&gt;.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;用代码来描述，就是&lt;/p&gt;
+&lt;p&gt;In code, it looks like this:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;function compile(template: string): string {
 
   const tokens = tokenlize(template);
@@ -243,13 +243,13 @@ const msg = ref(&apos;Hello World!&apos;)
   return renderFunctionCode;
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;我们这里来实现一个简单的 &lt;code&gt;compile&lt;/code&gt; 编译器&lt;/p&gt;
+&lt;p&gt;Let&apos;s build a simple &lt;code&gt;compile&lt;/code&gt; function here.&lt;/p&gt;
 &lt;h2&gt;parse&lt;/h2&gt;
 &lt;h3&gt;tokenlize&lt;/h3&gt;
-&lt;p&gt;举个例子，假设我们有如下模板：&lt;/p&gt;
+&lt;p&gt;For example, suppose we have the following template:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;h1&amp;gt;Hello &amp;lt;span&amp;gt;World&amp;lt;/span&amp;gt;&amp;lt;/h1&amp;gt;&amp;lt;h2&amp;gt;hi&amp;lt;/h2&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;这段模板会被解析为如下的&lt;code&gt;tokens&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;This template will be parsed into the following &lt;code&gt;tokens&lt;/code&gt;:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;[
   { type: &apos;tagOpen&apos;, value: &apos;h1&apos; },
   { type: &apos;text&apos;, value: &apos;Hello &apos; },
@@ -262,18 +262,18 @@ const msg = ref(&apos;Hello World!&apos;)
   { type: &apos;tagEnd&apos;, value: &apos;h2&apos; }
 ]
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;那么，这是怎么实现的呢？&lt;/p&gt;
+&lt;p&gt;So how is this implemented?&lt;/p&gt;
 &lt;p&gt;:::note
-FSM(Finite State Machines) 有限状态机，也叫有限状态自动机，是为研究有限内存的计算过程和某些语言类而抽象出的一种计算模型，它拥有有限个数量的状态，每个状态可以迁移到零个或多个状态，输入字串决定执行哪个状态的迁移。
+A Finite State Machine (FSM), also known as a finite-state automaton, is an abstract computational model designed to study finite-memory computation and certain classes of languages. It has a finite number of states, each of which can transition to zero or more states depending on the input sequence.
 :::&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;./finate_state_machine.png&quot; alt=&quot;fsm&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;简单说，它有三个特征：&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;./finate_state_machine.en.png&quot; alt=&quot;Finite state machine diagram&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;In short, an FSM has three defining characteristics:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;状态总数（state）是有限的。&lt;/li&gt;
-&lt;li&gt;任一时刻，只处在一种状态之中。&lt;/li&gt;
-&lt;li&gt;某种条件下，会从一种状态转变（transition）到另一种状态。&lt;/li&gt;
+&lt;li&gt;The total number of states is finite.&lt;/li&gt;
+&lt;li&gt;At any given moment, it is in only one state.&lt;/li&gt;
+&lt;li&gt;Under certain conditions, it transitions from one state to another.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;我们来实现一下，因为正则解析本质上就是&lt;strong&gt;有限状态机&lt;/strong&gt;，所以这里的实现不涉及正则表达式（仅实现个别状态解析与转换，非HTML语义完整实现）&lt;/p&gt;
+&lt;p&gt;Let&apos;s implement it. Since regular expression engines are essentially &lt;strong&gt;finite state machines&lt;/strong&gt;, this implementation avoids regular expressions altogether (it only handles a subset of states and transitions, not full HTML semantics).&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;function tokenizer(code: string) {
   let state: State = State.init;
   let chars: string[] = [];
@@ -346,7 +346,7 @@ function isAlpha(char: string) {
 }
 &lt;/code&gt;&lt;/pre&gt;
 &lt;h3&gt;token to ast&lt;/h3&gt;
-&lt;p&gt;有了&lt;code&gt;token&lt;/code&gt;，我们还需将其解析为类似&lt;code&gt;html&lt;/code&gt;树结构的&lt;code&gt;AST&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;Once we have the &lt;code&gt;tokens&lt;/code&gt;, we still need to parse them into an &lt;code&gt;AST&lt;/code&gt; that mirrors the &lt;code&gt;html&lt;/code&gt; tree structure.&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;function tokenToAst(tokens: Token[]): AstNode {
   const root: AstNode = {
     type: &quot;root&quot;,
@@ -378,7 +378,7 @@ function isAlpha(char: string) {
   return root;
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;输入上述&lt;code&gt;token&lt;/code&gt;为参数后，即可获得如下结果。&lt;/p&gt;
+&lt;p&gt;Passing the &lt;code&gt;tokens&lt;/code&gt; above as input produces the following result:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;{
   type: &apos;root&apos;,
   children: [
@@ -401,9 +401,9 @@ function isAlpha(char: string) {
 &lt;/code&gt;&lt;/pre&gt;
 &lt;h2&gt;transform&lt;/h2&gt;
 &lt;p&gt;:::note
-本章节施工中
+This section is still under construction.
 :::&lt;/p&gt;
-&lt;p&gt;转换的本质就是将描述&lt;code&gt;html&lt;/code&gt;内容的AST转换成为描述&lt;code&gt;javascript&lt;/code&gt;的渲染函数&lt;code&gt;AST&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;At its core, transformation converts the AST describing &lt;code&gt;html&lt;/code&gt; content into an &lt;code&gt;AST&lt;/code&gt; describing a &lt;code&gt;javascript&lt;/code&gt; render function.&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;type Context = {
   parent: AstNode | undefined;
   index: number;
@@ -459,7 +459,7 @@ function makeContext(parent: AstNode | undefined, index: number) {
 }
 &lt;/code&gt;&lt;/pre&gt;
 &lt;h2&gt;generate&lt;/h2&gt;
-&lt;p&gt;生成阶段即为&lt;code&gt;JavaSctipt AST&lt;/code&gt; -&amp;gt; 字符串&lt;code&gt;code&lt;/code&gt;的过程&lt;/p&gt;
+&lt;p&gt;The generation phase converts the &lt;code&gt;JavaSctipt AST&lt;/code&gt; into a &lt;code&gt;code&lt;/code&gt; string.&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;function generate(ast: AstJs) {
   function gen(node: AstJs): string {
     switch (node.type) {
@@ -507,34 +507,34 @@ function makeContext(parent: AstNode | undefined, index: number) {
   }
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;参考资料&lt;/h2&gt;
+&lt;h2&gt;References&lt;/h2&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;a href=&quot;https://weread.qq.com/web/bookDetail/c5c32170813ab7177g0181ae&quot;&gt;Vue.js设计与实现&lt;/a&gt;&lt;/li&gt;
-&lt;li&gt;&lt;a href=&quot;https://www.ruanyifeng.com/blog/2013/09/finite-state_machine_for_javascript.html&quot;&gt;JavaScript与有限状态机&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://weread.qq.com/web/bookDetail/c5c32170813ab7177g0181ae&quot;&gt;Vue.js Design and Implementation (Chinese)&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;&lt;a href=&quot;https://www.ruanyifeng.com/blog/2013/09/finite-state_machine_for_javascript.html&quot;&gt;JavaScript and Finite State Machines (Chinese)&lt;/a&gt;&lt;/li&gt;
 &lt;/ul&gt;
-</content:encoded></item><item><title>单测中的代码行覆盖率是如何计算的</title><link>https://dabuside.github.io/posts/code_coverage_calculation/</link><guid isPermaLink="true">https://dabuside.github.io/posts/code_coverage_calculation/</guid><pubDate>Tue, 30 Jul 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;什么是代码行覆盖率&lt;/h2&gt;
-&lt;p&gt;&lt;img src=&quot;./coverage_example.png&quot; alt=&quot;image&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;代码覆盖（英语：Code coverage）是软件测试中的一种度量，描述程序中源代码被测试的比例和程度，所得比例称为&lt;strong&gt;代码行覆盖率&lt;/strong&gt;。&lt;/p&gt;
-&lt;p&gt;它可以细分为&lt;/p&gt;
+</content:encoded></item><item><title>How Line Coverage Is Calculated in Unit Tests</title><link>https://dabuside.github.io/en/posts/code_coverage_calculation/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/code_coverage_calculation/</guid><pubDate>Tue, 30 Jul 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;What Is Line Coverage?&lt;/h2&gt;
+&lt;p&gt;&lt;img src=&quot;./coverage_example.png&quot; alt=&quot;Code coverage example&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Code coverage is a metric in software testing that describes the proportion and extent to which source code is executed by tests. The resulting percentage is commonly referred to as &lt;strong&gt;line coverage&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;It can be broken down into:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;语句覆盖率 (Statements)&lt;/li&gt;
-&lt;li&gt;分支覆盖率 (Branches)&lt;/li&gt;
-&lt;li&gt;函数覆盖率 (Functions)&lt;/li&gt;
+&lt;li&gt;Statements&lt;/li&gt;
+&lt;li&gt;Branches&lt;/li&gt;
+&lt;li&gt;Functions&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;如上图计算结果，即为执行&lt;code&gt;isEven(10)&lt;/code&gt;后的行覆盖率统计信息&lt;/p&gt;
+&lt;p&gt;The result shown above is the coverage report after executing &lt;code&gt;isEven(10)&lt;/code&gt;:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;code&gt;isEven&lt;/code&gt;有两个分支，代码仅执行到&lt;code&gt;num % 2 === 0&lt;/code&gt;这个分支，故分支覆盖率 50%&lt;/li&gt;
-&lt;li&gt;共计两个函数&lt;code&gt;isEven&lt;/code&gt;与&lt;code&gt;isOdd&lt;/code&gt;，代码仅执行到一个行数，故函数覆盖率 50%&lt;/li&gt;
-&lt;li&gt;共计 14 行语句，有 6 行被执行到，故语句覆盖率 42% (不同方式计算的语句覆盖率有细微区别，如&lt;code&gt;{&lt;/code&gt;,&lt;code&gt;}&lt;/code&gt;花括号语句是否计算声明语句)&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;isEven&lt;/code&gt; has two branches, and only the &lt;code&gt;num % 2 === 0&lt;/code&gt; branch is executed, so branch coverage is 50%.&lt;/li&gt;
+&lt;li&gt;There are two functions in total, &lt;code&gt;isEven&lt;/code&gt; and &lt;code&gt;isOdd&lt;/code&gt;, and only one of them is executed, so function coverage is 50%.&lt;/li&gt;
+&lt;li&gt;Out of 14 statements in total, 6 are executed, so statement coverage is 42% (different tools vary slightly in how they count statements—for instance, whether &lt;code&gt;{&lt;/code&gt; and &lt;code&gt;}&lt;/code&gt; brace blocks count as declarations).&lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2&gt;源代码插桩&lt;/h2&gt;
-&lt;p&gt;大部分测试工具是基于 &lt;code&gt;istanbul&lt;/code&gt; 做源代码插桩的覆盖率检测，我们来探究下 &lt;code&gt;istanbul&lt;/code&gt; 的实现原理。&lt;/p&gt;
-&lt;p&gt;&lt;code&gt;istanbul&lt;/code&gt;官网是这样介绍的&lt;/p&gt;
+&lt;h2&gt;Source Code Instrumentation&lt;/h2&gt;
+&lt;p&gt;Most testing tools rely on &lt;code&gt;istanbul&lt;/code&gt; for source-code-instrumented coverage detection. Let&apos;s explore how &lt;code&gt;istanbul&lt;/code&gt; works under the hood.&lt;/p&gt;
+&lt;p&gt;Here is how the &lt;code&gt;istanbul&lt;/code&gt; website describes it:&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;&lt;code&gt;istanbul&lt;/code&gt;使用行计数器来检测你的 ES5 和 ES2015+ JavaScript 代码，以便你可以跟踪单元测试对代码库的执行情况。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;istanbul&lt;/code&gt; instruments your ES5 and ES2015+ JavaScript code with line counters so that you can track how well your unit tests exercise your codebase.&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;接下来，我们将使用&lt;code&gt;babel-plugin-istanbul&lt;/code&gt;去给代码嵌入一些计数器&lt;/p&gt;
+&lt;p&gt;Next, we&apos;ll use &lt;code&gt;babel-plugin-istanbul&lt;/code&gt; to inject counters into a snippet of code:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;import Babel from &quot;@babel/core&quot;;
 import babelPluginIstanbul from &quot;babel-plugin-istanbul&quot;;
 
@@ -554,9 +554,9 @@ isEven(10);
 
 console.log(output);
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;上述代码执行后，我们获得了插桩代码（简化版，增加可读性）&lt;/p&gt;
+&lt;p&gt;Running the code above gives us the instrumented output (simplified for readability):&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;var coverageData = {
-  // 每个语句对应的原生代码块信息，这里省略
+  // Source block info for each statement, omitted here
   statementMap: {
     0: {
       start: {
@@ -569,20 +569,20 @@ console.log(output);
       },
     },
   // ...
-  // 省略其他 loc 信息
+  // Other loc info omitted
   },
-  // 声明语句有 4 行
+  // 4 statements
   s: {
     0: 0,
     1: 0,
     2: 0,
     3: 0,
   },
-  // 有 1 个函数声明
+  // 1 function declaration
   f: {
     0: 0,
   },
-  // 有 2 个分支声明
+  // 2 branches
   b: {
     0: [0, 0],
   },
@@ -603,39 +603,39 @@ function isEven(num) {
 coverageData.s[3]++;
 isEven(10);
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;我们可以看到，&lt;code&gt;coverageData&lt;/code&gt;中的&lt;code&gt;s&lt;/code&gt;,&lt;code&gt;f&lt;/code&gt;,&lt;code&gt;b&lt;/code&gt;分别对应之前的&lt;code&gt;Statements&lt;/code&gt;,&lt;code&gt;Functions&lt;/code&gt;,&lt;code&gt;Branches&lt;/code&gt;.&lt;/p&gt;
-&lt;p&gt;即&lt;code&gt;istanbul&lt;/code&gt;通过一个&lt;code&gt;babel&lt;/code&gt;插件&lt;/p&gt;
+&lt;p&gt;As we can see, &lt;code&gt;s&lt;/code&gt;, &lt;code&gt;f&lt;/code&gt;, and &lt;code&gt;b&lt;/code&gt; in &lt;code&gt;coverageData&lt;/code&gt; correspond to &lt;code&gt;Statements&lt;/code&gt;, &lt;code&gt;Functions&lt;/code&gt;, and &lt;code&gt;Branches&lt;/code&gt; respectively.&lt;/p&gt;
+&lt;p&gt;In other words, through a &lt;code&gt;babel&lt;/code&gt; plugin, &lt;code&gt;istanbul&lt;/code&gt;:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;先将源代码解析成&lt;code&gt;AST&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;遍历&lt;code&gt;AST&lt;/code&gt;节点，找到所有的函数声明节点、分支声明节点、语句声明节点，统计节点个数。提前做好数组初始化，生成原始 0 计数的&lt;code&gt;coverageData&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;进行&lt;code&gt;AST&lt;/code&gt;转换
+&lt;li&gt;Parses the source code into an &lt;code&gt;AST&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Traverses the &lt;code&gt;AST&lt;/code&gt; to find all function declaration, branch, and statement nodes, counts them, and initializes a &lt;code&gt;coverageData&lt;/code&gt; object with all counters set to 0.&lt;/li&gt;
+&lt;li&gt;Transforms the &lt;code&gt;AST&lt;/code&gt;:
 &lt;ol&gt;
-&lt;li&gt;在&lt;code&gt;AST&lt;/code&gt;的函数声明节点内，插入对应序号的&lt;code&gt;Functions&lt;/code&gt;计数器&lt;/li&gt;
-&lt;li&gt;在&lt;code&gt;AST&lt;/code&gt;的分支声明节点内，插入对应序号的&lt;code&gt;Branches&lt;/code&gt;计数器&lt;/li&gt;
-&lt;li&gt;在&lt;code&gt;AST&lt;/code&gt;的语句声明节点内，插入对应序号的&lt;code&gt;Statements&lt;/code&gt;计数器&lt;/li&gt;
+&lt;li&gt;Inserts a corresponding &lt;code&gt;Functions&lt;/code&gt; counter inside each function declaration node.&lt;/li&gt;
+&lt;li&gt;Inserts a corresponding &lt;code&gt;Branches&lt;/code&gt; counter inside each branch node.&lt;/li&gt;
+&lt;li&gt;Inserts a corresponding &lt;code&gt;Statements&lt;/code&gt; counter inside each statement node.&lt;/li&gt;
 &lt;/ol&gt;
 &lt;/li&gt;
-&lt;li&gt;将&lt;code&gt;AST&lt;/code&gt;序列化成插桩代码&lt;/li&gt;
-&lt;li&gt;执行上述插桩代码，若程序执行到某处，则会触发对应行的计数器++，未执行到的代码块对应的计数器数值则保持不变&lt;/li&gt;
-&lt;li&gt;最终可根据&lt;code&gt;coverageData&lt;/code&gt;中对应记录 1 或者以上的数值，除以全部计数器个数，获得对应覆盖率计算结果。&lt;/li&gt;
-&lt;li&gt;每个语句对应源代码的&lt;code&gt;loc&lt;/code&gt;位置信息，反应到对应的可视化面板展示&lt;/li&gt;
+&lt;li&gt;Serializes the &lt;code&gt;AST&lt;/code&gt; back into instrumented code.&lt;/li&gt;
+&lt;li&gt;Executes the instrumented code. Whenever execution reaches a point in the code, its corresponding counter is incremented; unexecuted blocks stay at 0.&lt;/li&gt;
+&lt;li&gt;Computes each coverage percentage by dividing the number of entries in &lt;code&gt;coverageData&lt;/code&gt; with a count of 1 or higher by the total number of counters.&lt;/li&gt;
+&lt;li&gt;Maps each statement&apos;s &lt;code&gt;loc&lt;/code&gt; position in the source code onto a visual coverage report.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;h2&gt;v8字节码插桩&lt;/h2&gt;
-&lt;p&gt;字节码插桩与源代码插桩类似，只不过是在v8对&lt;code&gt;javascript&lt;/code&gt;编译生成的&lt;code&gt;native code&lt;/code&gt;二进制码的部分插入对应计数器完成计数工作。&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;./native_coverage.png&quot; alt=&quot;image&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;图例为访问&lt;code&gt;google.com&lt;/code&gt;页面进行的代码覆盖率检测。&lt;code&gt;google.com&lt;/code&gt;首页加载了总计&lt;code&gt;5.3mb&lt;/code&gt;的&lt;code&gt;css&lt;/code&gt;和&lt;code&gt;javascript&lt;/code&gt;资源，其中&lt;code&gt;2.5mb&lt;/code&gt;的资源代码被执行到。&lt;/p&gt;
-&lt;p&gt;我们发现，字节码插桩比源码插桩覆盖面更广，除了支持&lt;code&gt;javascript&lt;/code&gt;之外，还能支持&lt;code&gt;css&lt;/code&gt;&lt;/p&gt;
+&lt;h2&gt;V8 Bytecode Instrumentation&lt;/h2&gt;
+&lt;p&gt;Bytecode instrumentation works similarly to source code instrumentation, except the counters are inserted into the &lt;code&gt;native code&lt;/code&gt; binary produced when V8 compiles &lt;code&gt;javascript&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;./native_coverage.png&quot; alt=&quot;Native V8 coverage panel&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;The screenshot above shows coverage inspection when visiting &lt;code&gt;google.com&lt;/code&gt;. The &lt;code&gt;google.com&lt;/code&gt; homepage loads &lt;code&gt;5.3mb&lt;/code&gt; of &lt;code&gt;css&lt;/code&gt; and &lt;code&gt;javascript&lt;/code&gt; assets in total, of which &lt;code&gt;2.5mb&lt;/code&gt; is actually executed.&lt;/p&gt;
+&lt;p&gt;Notice that bytecode instrumentation has broader reach than source instrumentation: in addition to &lt;code&gt;javascript&lt;/code&gt;, it can also track &lt;code&gt;css&lt;/code&gt;.&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;图例的 coverage 面板位于 F12 开发者工具 -&amp;gt; 右上角三个点更多 -&amp;gt; more tools -&amp;gt; coverage&lt;/p&gt;
+&lt;p&gt;You can open the Coverage panel shown above via F12 DevTools -&amp;gt; three-dot menu in the top right -&amp;gt; More tools -&amp;gt; Coverage.&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;v8提供了手动调用&lt;code&gt;JavaScript&lt;/code&gt;字节码覆盖率计算，步骤为&lt;/p&gt;
+&lt;p&gt;V8 exposes APIs for manually triggering &lt;code&gt;JavaScript&lt;/code&gt; bytecode coverage collection:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;code&gt;Profiler.startPreciseCoverage()&lt;/code&gt; 启用覆盖率收集，可选择进行调用计数（与二进制覆盖率相比）和块粒度（与函数粒度相比）；&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;Profiler.stopPreciseCoverage()&lt;/code&gt; 禁用收集并释放相关数据结构。&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;Profiler.takePreciseCoverage()&lt;/code&gt; 将收集到的覆盖率信息作为源范围列表以及相关的执行计数返回&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;Profiler.startPreciseCoverage()&lt;/code&gt; enables coverage collection, with optional call counts (vs. binary coverage) and block-level granularity (vs. function-level granularity).&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;Profiler.stopPreciseCoverage()&lt;/code&gt; disables collection and frees the associated data structures.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;Profiler.takePreciseCoverage()&lt;/code&gt; returns the collected coverage data as a list of source ranges paired with execution counts.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;上述可以获得一串&lt;code&gt;json&lt;/code&gt;结果，交由&lt;code&gt;v8-to-istanbul&lt;/code&gt;可将结果类型转换为上述&lt;code&gt;istanbul&lt;/code&gt;源码插桩一致的数据格式，并使用相同的UI进行展示结果。&lt;/p&gt;
-&lt;p&gt;v8字节码插桩参考实现 -- 代码节选自&lt;code&gt;@vitest/coverage-v8&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;These steps yield a &lt;code&gt;json&lt;/code&gt; result. Passing it to &lt;code&gt;v8-to-istanbul&lt;/code&gt; converts it into the same data format used by &lt;code&gt;istanbul&lt;/code&gt; source instrumentation, allowing both approaches to share the same UI for displaying reports.&lt;/p&gt;
+&lt;p&gt;Reference implementation of V8 bytecode instrumentation — excerpted from &lt;code&gt;@vitest/coverage-v8&lt;/code&gt;:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;import inspector from &apos;node:inspector&apos;;
 import { provider } from &apos;std-env&apos;;
 
@@ -665,8 +665,8 @@ function stopCoverage() {
   session.disconnect();
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;特殊语法&lt;/h2&gt;
-&lt;p&gt;在实际业务场景中，有很多分支是不会被执行到的，只是代码实现预留，这些场景也被计算为未覆盖有些不合理。&lt;/p&gt;
+&lt;h2&gt;Special Syntax&lt;/h2&gt;
+&lt;p&gt;In real-world applications, many branches are never executed because they only exist as defensive fallbacks. Counting those as uncovered can feel unreasonable.&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;function getGenderChinese(gender){
    if(gender === &apos;male&apos;){
       return &apos;男&apos;
@@ -674,42 +674,42 @@ function stopCoverage() {
    if(gender === &apos;female&apos;){
       return &apos;女&apos;
    }
-   // 假设所有数据都至多有上述两种 gender，那么这个 return 语句一直不会被执行到
-   // 行覆盖率就会提示这个语句未执行
+   // Assuming all data only ever has the two genders above, this return statement will never execute
+   // Line coverage will report this statement as uncovered
    return &apos;未知&apos;
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;code&gt;istanbul&lt;/code&gt;与&lt;code&gt;v8&lt;/code&gt;均提供了对应的注释语法来修正（逃避）检测&lt;/p&gt;
+&lt;p&gt;Both &lt;code&gt;istanbul&lt;/code&gt; and &lt;code&gt;v8&lt;/code&gt; provide comment directives to exclude specific code from coverage checks:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;/* istanbul ignore if */
 /* v8 ignore next */
 /* v8 ignore next 3 */
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;不过这些语法注释语法在&lt;code&gt;vitest&lt;/code&gt;中并不会生效，因为&lt;code&gt;vitest&lt;/code&gt;使用&lt;code&gt;esbuild&lt;/code&gt;将&lt;code&gt;ts&lt;/code&gt;转换为&lt;code&gt;js&lt;/code&gt;再进行插桩，但是&lt;code&gt;esbuild&lt;/code&gt;在转码的过程中，会丢弃所有注释，导致&lt;code&gt;ignore&lt;/code&gt;语法不生效.且 &lt;code&gt;esbuild&lt;/code&gt;并不打算未来对其支持 &lt;a href=&quot;https://github.com/evanw/esbuild/issues/516&quot;&gt;issue&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;唯一的方法就是加上&lt;code&gt;@preserve&lt;/code&gt;语法&lt;code&gt;/* istanbul ignore file -- @preserve */&lt;/code&gt;，使得&lt;code&gt;esbuild&lt;/code&gt;保留该出注释。但是这样缺点也很明显，即这段注释会生成到最终的产物代码中。&lt;/p&gt;
-&lt;h2&gt;参考资料&lt;/h2&gt;
+&lt;p&gt;However, these comment directives do not work out of the box in &lt;code&gt;vitest&lt;/code&gt;. That is because &lt;code&gt;vitest&lt;/code&gt; uses &lt;code&gt;esbuild&lt;/code&gt; to transpile &lt;code&gt;ts&lt;/code&gt; into &lt;code&gt;js&lt;/code&gt; before instrumenting it, and &lt;code&gt;esbuild&lt;/code&gt; strips comments during transpilation—causing the &lt;code&gt;ignore&lt;/code&gt; directives to be lost. Furthermore, &lt;code&gt;esbuild&lt;/code&gt; does not plan to support them in the future (&lt;a href=&quot;https://github.com/evanw/esbuild/issues/516&quot;&gt;issue&lt;/a&gt;).&lt;/p&gt;
+&lt;p&gt;The only workaround is to add the &lt;code&gt;@preserve&lt;/code&gt; tag—&lt;code&gt;/* istanbul ignore file -- @preserve */&lt;/code&gt;—so that &lt;code&gt;esbuild&lt;/code&gt; keeps the comment. The obvious downside is that the comment ends up in the final bundle.&lt;/p&gt;
+&lt;h2&gt;References&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;https://istanbul.js.org/&lt;/li&gt;
 &lt;li&gt;https://v8.dev/blog/javascript-code-coverage&lt;/li&gt;
 &lt;li&gt;https://chromedevtools.github.io/devtools-protocol/tot/Profiler/#method-startPreciseCoverage&lt;/li&gt;
 &lt;/ul&gt;
-</content:encoded></item><item><title>视觉稿生成代码</title><link>https://dabuside.github.io/posts/design_to_code/</link><guid isPermaLink="true">https://dabuside.github.io/posts/design_to_code/</guid><description>design to code</description><pubDate>Sat, 20 Jul 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;前言&lt;/h2&gt;
-&lt;p&gt;最近，团队做了个视觉稿生成代码的工具。这个工具可以一键将 &lt;a href=&quot;https://mastergo.com/&quot;&gt;mastergo平台&lt;/a&gt; 设计稿平台的设计稿变成可用代码。与 mastergo 平台的开发人员对接的时候，他们都表示功能比他们自己的 d2c 还要好，笑。&lt;/p&gt;
-&lt;p&gt;整体工作流程是这样的&lt;/p&gt;
+</content:encoded></item><item><title>Generating Code from Design Files</title><link>https://dabuside.github.io/en/posts/design_to_code/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/design_to_code/</guid><description>design to code</description><pubDate>Sat, 20 Jul 2024 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Introduction&lt;/h2&gt;
+&lt;p&gt;Recently, our team built a tool that generates code from design files. With a single click, it converts designs from the &lt;a href=&quot;https://mastergo.com/&quot;&gt;MasterGo&lt;/a&gt; platform into usable code. When we talked with MasterGo&apos;s developers, they even said our tool worked better than their own D2C feature, haha.&lt;/p&gt;
+&lt;p&gt;The overall workflow looks like this:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;用户打开设计稿，选定节点，点击浏览器插件，选择代码生成&lt;/li&gt;
-&lt;li&gt;浏览器插件通过设计稿对应的 API 获取选中的节点信息传递至服务器&lt;/li&gt;
-&lt;li&gt;服务器根据节点信息以及图像特征处理成初步图元信息树，返回 url 链接给浏览器插件&lt;/li&gt;
-&lt;li&gt;浏览器插件打开 url，用户修改识别错误的节点名称、层级、属性，发送最终图元信息树给服务器&lt;/li&gt;
-&lt;li&gt;服务器根据最终图元信息树，返回代码片段&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;monaco-editor&lt;/code&gt;组件展示最终代码，&lt;code&gt;vue-repl&lt;/code&gt;组件展示代码运行效果&lt;/li&gt;
+&lt;li&gt;The user opens a design file, selects a node, clicks the browser extension, and chooses code generation.&lt;/li&gt;
+&lt;li&gt;The browser extension calls the design platform&apos;s API to retrieve the selected node data and sends it to the server.&lt;/li&gt;
+&lt;li&gt;Based on the node data and visual features, the server processes it into an initial element-info tree and returns a URL to the browser extension.&lt;/li&gt;
+&lt;li&gt;The browser extension opens the URL, the user fixes any misidentified node names, hierarchies, or props, and sends the final element-info tree back to the server.&lt;/li&gt;
+&lt;li&gt;The server generates and returns the code snippets from the final element-info tree.&lt;/li&gt;
+&lt;li&gt;The &lt;code&gt;monaco-editor&lt;/code&gt; component displays the final code, and the &lt;code&gt;vue-repl&lt;/code&gt; component shows a live preview of the running code.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;本文将介绍怎么由图元信息生成可用前端代码。&lt;/p&gt;
-&lt;h2&gt;了解需求&lt;/h2&gt;
-&lt;p&gt;我司的业务以B端场景为主，基本上每个页面都需要长期维护。所以期望生成代码的风格必须和项目风格是类似的&lt;/p&gt;
-&lt;p&gt;但是同一个视觉稿，简单的弹窗功能，在不同的写法、组件库下，最终的代码差异极大&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;simple_modal.png&quot; alt=&quot;simple_modal&quot; /&gt;&lt;/p&gt;
-&lt;h3&gt;vue class component 写法&lt;/h3&gt;
+&lt;p&gt;This article explains how we turn element information into usable frontend code.&lt;/p&gt;
+&lt;h2&gt;Understanding the Requirements&lt;/h2&gt;
+&lt;p&gt;Our company&apos;s business focuses mainly on B2B scenarios, where almost every page requires long-term maintenance. As a result, the generated code needs to closely match the coding style of our projects.&lt;/p&gt;
+&lt;p&gt;However, for the exact same design file—even a simple modal—the final code differs dramatically depending on the coding style and component library:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;simple_modal.en.png&quot; alt=&quot;simple modal&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;Vue Class Component Style&lt;/h3&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;template&amp;gt;
     &amp;lt;sf-form class=&quot;modal-form&quot; ref=&quot;form&quot; label-width=&quot;auto&quot; input-width=&quot;auto&quot;&amp;gt;
         &amp;lt;sf-form-item tip-text=&quot;&quot; :label-text=&quot;$i(&apos;标签名称&apos;)&quot;&amp;gt;
@@ -750,7 +750,7 @@ export default class MyComponent extends Mixins(FormMixin) {
 }
 &amp;lt;/script&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h3&gt;define component 写法&lt;/h3&gt;
+&lt;h3&gt;&lt;code&gt;defineComponent&lt;/code&gt; Style&lt;/h3&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;template&amp;gt;
     &amp;lt;div class=&quot;pageContainer&quot;&amp;gt;
         &amp;lt;IxHeader&amp;gt;
@@ -819,7 +819,7 @@ export default defineComponent({
 });
 &amp;lt;/script&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h3&gt;vue script setup 写法&lt;/h3&gt;
+&lt;h3&gt;Vue &lt;code&gt;&amp;lt;script setup&amp;gt;&lt;/code&gt; Style&lt;/h3&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;template&amp;gt;
     &amp;lt;div&amp;gt;
         &amp;lt;IxHeader&amp;gt;
@@ -866,10 +866,10 @@ const formGroup = useFormGroup&amp;lt;FormGroup&amp;gt;({
 });
 &amp;lt;/script&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h3&gt;上游输入&lt;/h3&gt;
-&lt;p&gt;举个最简单的例子，例如这个的输入框：&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;schema.png&quot; alt=&quot;schema&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;扫描后可以得到下面的类似&lt;code&gt;VNode&lt;/code&gt;的 &lt;code&gt;schema&lt;/code&gt;：&lt;/p&gt;
+&lt;h3&gt;Upstream Input&lt;/h3&gt;
+&lt;p&gt;Take the simplest example, such as this input field:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;schema.en.png&quot; alt=&quot;schema&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;After scanning, we get a &lt;code&gt;VNode&lt;/code&gt;-like &lt;code&gt;schema&lt;/code&gt; as follows:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;{
     &quot;component&quot;: &quot;IxForm&quot;,
     &quot;props&quot;: {
@@ -912,30 +912,30 @@ const formGroup = useFormGroup&amp;lt;FormGroup&amp;gt;({
     ]
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;Babel 简介&lt;/h2&gt;
-&lt;p&gt;Babel 是一个 JavaScript 编译器，主要用于将现代 JavaScript 代码（如 ES6、ES7 等）转换为兼容较旧浏览器和环境的 JavaScript 代码。它的工作流程包括以下几个步骤：&lt;/p&gt;
+&lt;h2&gt;Introduction to Babel&lt;/h2&gt;
+&lt;p&gt;Babel is a JavaScript compiler primarily used to transform modern JavaScript code (such as ES6, ES7, etc.) into JavaScript compatible with older browsers and environments. Its workflow consists of the following steps:&lt;/p&gt;
 &lt;ol&gt;
 &lt;li&gt;
-&lt;p&gt;&lt;strong&gt;解析（Parsing）&lt;/strong&gt;：&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Parsing&lt;/strong&gt;:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;词法分析（Lexical Analysis）&lt;/strong&gt;：将输入的代码字符串转换为一个个词法单元（token），每个词法单元代表一个最小的语法元素，如关键字、变量名、操作符等。&lt;/li&gt;
-&lt;li&gt;&lt;strong&gt;语法分析（Syntax Analysis）&lt;/strong&gt;：将词法单元序列转换为一个抽象语法树（AST）。AST 是一个树状结构，表示代码的语法结构。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Lexical Analysis&lt;/strong&gt;: Converts the input code string into a sequence of tokens, where each token represents a minimal syntactic element such as a keyword, identifier, or operator.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Syntax Analysis&lt;/strong&gt;: Converts the token sequence into an Abstract Syntax Tree (AST), a tree structure representing the syntactic structure of the code.&lt;/li&gt;
 &lt;/ul&gt;
 &lt;/li&gt;
 &lt;li&gt;
-&lt;p&gt;&lt;strong&gt;转换（Transformation）&lt;/strong&gt;：&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Transformation&lt;/strong&gt;:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;遍历和修改 AST&lt;/strong&gt;：对 AST 进行遍历，并根据需要进行修改。这个过程包括各种转换插件（plugins）的执行，每个插件负责一个特定的转换任务，如将箭头函数转换为普通函数，将类语法转换为函数构造等。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Traversing and modifying the AST&lt;/strong&gt;: Traverses the AST and modifies it as needed. This stage executes various transform plugins, each responsible for a specific transformation—for example, converting arrow functions to regular functions or class syntax to constructor functions.&lt;/li&gt;
 &lt;/ul&gt;
 &lt;/li&gt;
 &lt;li&gt;
-&lt;p&gt;&lt;strong&gt;生成（Generation）&lt;/strong&gt;：&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Generation&lt;/strong&gt;:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;strong&gt;代码生成（Code Generation）&lt;/strong&gt;：将修改后的 AST 转换回代码字符串，同时生成源映射（source map），以便在调试时能将转换后的代码映射回原始代码。&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Code Generation&lt;/strong&gt;: Converts the modified AST back into a code string and generates a source map so that the transformed code can be mapped back to the original source during debugging.&lt;/li&gt;
 &lt;/ul&gt;
 &lt;/li&gt;
 &lt;/ol&gt;
-&lt;h3&gt;Babel 工作流程图&lt;/h3&gt;
+&lt;h3&gt;Babel Workflow Diagram&lt;/h3&gt;
 &lt;pre&gt;&lt;code&gt; +--------------+       +--------------+       +--------------+
  |              |       |              |       |              |
  |   Source     |       |   AST        |       |   Transformed|
@@ -952,56 +952,56 @@ const formGroup = useFormGroup&amp;lt;FormGroup&amp;gt;({
                         |              |
                         +--------------+
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;仿 Babel 流程生成代码&lt;/h2&gt;
-&lt;p&gt;我们要做的工具和&lt;code&gt;babel&lt;/code&gt;十分类似&lt;/p&gt;
+&lt;h2&gt;Generating Code with a Babel-Inspired Pipeline&lt;/h2&gt;
+&lt;p&gt;The tool we are building is very similar to &lt;code&gt;babel&lt;/code&gt;:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;code&gt;babel&lt;/code&gt;是将一种&lt;code&gt;语言&lt;/code&gt;转换为另一种&lt;code&gt;目标语言&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;视觉稿转代码&lt;/code&gt;是将&lt;code&gt;设计稿语言&lt;/code&gt;转换为&lt;code&gt;实际业务代码&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;babel&lt;/code&gt;与&lt;code&gt;视觉稿转代码&lt;/code&gt;都需要支持装载插件定义转换流程，指定编译目标&lt;code&gt;target&lt;/code&gt;，生成任意&lt;code&gt;目标语言代码&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;babel&lt;/code&gt; transforms one language into another target language.&lt;/li&gt;
+&lt;li&gt;Design-to-code transforms a design-file language into real application code.&lt;/li&gt;
+&lt;li&gt;Both &lt;code&gt;babel&lt;/code&gt; and design-to-code need to support loading plugins to define transformation pipelines, specifying a compilation &lt;code&gt;target&lt;/code&gt;, and generating arbitrary target-language code.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;由于上游的输入就是 AST 了，不需要再进行解析流程&lt;/p&gt;
-&lt;p&gt;我们设计一个这样的机制，插件可以在每个节点遍历的回调钩子中修改节点信息，以及以字符串形式往区块添加&lt;/p&gt;
+&lt;p&gt;Since the upstream input is already an AST, we do not need a parsing stage.&lt;/p&gt;
+&lt;p&gt;We designed a mechanism where plugins can modify node information inside callback hooks while traversing each node, and append code to designated blocks as strings:&lt;/p&gt;
 &lt;p&gt;&lt;img src=&quot;gencode.png&quot; alt=&quot;gencode&quot; /&gt;&lt;/p&gt;
-&lt;h3&gt;遍历节点 AST Transformation&lt;/h3&gt;
-&lt;p&gt;我们对&lt;code&gt;schema&lt;/code&gt;中的每个 AST 节点进行遍历，在遍历的过程中，给节点绑定不同的属性以及事件，不同组件库则处理成不同组件名&lt;/p&gt;
-&lt;p&gt;遍历规则参考&lt;a href=&quot;https://github.com/babel/babel/tree/main/packages/babel-traverse&quot;&gt;@babel/traverse&lt;/a&gt;，回调方式参考&lt;code&gt;babel&lt;/code&gt;。&lt;/p&gt;
-&lt;p&gt;同时，支持在遍历的过程中对节点进行删除、移动、添加、修改，&lt;strong&gt;遍历器会保证每个节点恰好被遍历一次&lt;/strong&gt;&lt;/p&gt;
-&lt;h3&gt;代码生成 Code Generation&lt;/h3&gt;
-&lt;h4&gt;vue template&lt;/h4&gt;
-&lt;p&gt;&lt;code&gt;schema&lt;/code&gt;节点与&lt;code&gt;html&lt;/code&gt;节点均为 1: 1的对应关系，借助开源工具&lt;a href=&quot;https://github.com/posthtml/posthtml&quot;&gt;posthtml&lt;/a&gt;，仅需处理一下格式转换，即可直接序列化成&lt;code&gt;html&lt;/code&gt;字符串&lt;/p&gt;
+&lt;h3&gt;Node Traversal (AST Transformation)&lt;/h3&gt;
+&lt;p&gt;We traverse every AST node in the &lt;code&gt;schema&lt;/code&gt;. During traversal, we bind different props and events to each node, and map components to different component names depending on the target component library.&lt;/p&gt;
+&lt;p&gt;The traversal rules are modeled after &lt;a href=&quot;https://github.com/babel/babel/tree/main/packages/babel-traverse&quot;&gt;@babel/traverse&lt;/a&gt;, and the callback style follows &lt;code&gt;babel&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;At the same time, nodes can be removed, moved, added, or modified during traversal, and &lt;strong&gt;the traverser guarantees that each node is visited exactly once&lt;/strong&gt;.&lt;/p&gt;
+&lt;h3&gt;Code Generation&lt;/h3&gt;
+&lt;h4&gt;Vue Template&lt;/h4&gt;
+&lt;p&gt;There is a 1:1 correspondence between &lt;code&gt;schema&lt;/code&gt; nodes and &lt;code&gt;html&lt;/code&gt; nodes. With the open-source tool &lt;a href=&quot;https://github.com/posthtml/posthtml&quot;&gt;posthtml&lt;/a&gt;, we only need to handle a light format conversion to serialize the tree directly into an &lt;code&gt;html&lt;/code&gt; string:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;template&amp;gt;
    {{ posthtml(schemaToHtmlTag(schema)) }}
 &amp;lt;/template&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h4&gt;vue script&lt;/h4&gt;
-&lt;p&gt;我们对于每个文件，可以指定一个文件区块，比如&lt;code&gt;defineComponent&lt;/code&gt;样式的&lt;code&gt;vue script&lt;/code&gt;，我们指定如下四个区块，在插件定义的遍历函数钩子中，可以往如下区块&lt;strong&gt;以字符串形式&lt;/strong&gt;添加代码。亦可存储特征信息到全局&lt;code&gt;Context&lt;/code&gt;，待完成遍历后一次性将特征信息&lt;strong&gt;以字符串形式&lt;/strong&gt;序列化添加到如下区块中。以此来完成代码生成。&lt;/p&gt;
+&lt;h4&gt;Vue Script&lt;/h4&gt;
+&lt;p&gt;For each file, we can define a set of file blocks. For example, for a &lt;code&gt;defineComponent&lt;/code&gt;-style &lt;code&gt;vue script&lt;/code&gt;, we define the four blocks shown below. Inside the traversal hooks defined by a plugin, code can be appended to these blocks &lt;strong&gt;as strings&lt;/strong&gt;. Alternatively, metadata can be stored in the global &lt;code&gt;Context&lt;/code&gt;, and once traversal finishes, serialized &lt;strong&gt;as strings&lt;/strong&gt; and added to these blocks all at once to complete code generation.&lt;/p&gt;
 &lt;p&gt;&lt;img src=&quot;block.png&quot; alt=&quot;block&quot; /&gt;&lt;/p&gt;
-&lt;h4&gt;其他文件&lt;/h4&gt;
-&lt;p&gt;诸如&lt;code&gt;ts&lt;/code&gt;,&lt;code&gt;i18n.yml&lt;/code&gt;,&lt;code&gt;css&lt;/code&gt;此类文件，则和上述&lt;code&gt;vue script&lt;/code&gt;的处理方式一致，&lt;/p&gt;
-&lt;h3&gt;编写插件&lt;/h3&gt;
+&lt;h4&gt;Other Files&lt;/h4&gt;
+&lt;p&gt;Files such as &lt;code&gt;ts&lt;/code&gt;, &lt;code&gt;i18n.yml&lt;/code&gt;, and &lt;code&gt;css&lt;/code&gt; are handled in the exact same way as &lt;code&gt;vue script&lt;/code&gt; above.&lt;/p&gt;
+&lt;h3&gt;Writing a Plugin&lt;/h3&gt;
 &lt;pre&gt;&lt;code&gt;import { type GenCodePlugin, type VueHelper } from &apos;gencode-transform&apos;;
 
 function formPlugin(): GenCodePlugin {
     return {
 
-        // 约定：插件拥有唯一 name
+        // Convention: each plugin has a unique name
         name: &apos;gcode-plugin-form&apos;,
         resolve(mod, ctx) {
 
-            // 本插件只处理 vue 模块
+            // This plugin only processes vue modules
             if (mod.ext !== &apos;vue&apos; || !mod.schema) {
                 return;
             }
 
-            // 获取协助代码生成的 helper
+            // Get the helper for code generation
             const helper = ctx.getHelper&amp;lt;VueHelper&amp;gt;(mod);
 
-            // 遍历 schema
+            // Traverse the schema
             ctx.traverse(mod.schema, {
 
                 /**
-                 * 收集用到的组件，例如 IxForm 等；
-                 * 将其放入 helper 的 importer 中，生成引入代码，如：
+                 * Collect used components, such as IxForm, etc.;
+                 * Add them to the helper&apos;s importer to generate import statements, e.g.:
                  *
                  * import { IxForm, IxFormItem } from &apos;@idux-vue2&apos;;
                  */
@@ -1016,7 +1016,7 @@ function formPlugin(): GenCodePlugin {
                 },
 
                 /**
-                 * 收集 i18n 信息，生成 i18n 词条文件
+                 * Collect i18n info to generate the i18n entries file
                  */
                 exit(path) {
                     const props = path.schema.props ?? {};
@@ -1032,17 +1032,17 @@ function formPlugin(): GenCodePlugin {
                     });
                 },
 
-                // 专门访问 IxForm 组件，设置 class name
+                // Specifically visit the IxForm component and set its class name
                 IxForm(path) {
                     // path.schema.props.class = &apos;wrapper&apos;;
                     path.propsSet(&apos;class&apos;, &apos;wrapper&apos;);
                 },
             });
 
-            // 生成 setup 代码
+            // Generate setup code
             helper.setup = true;
 
-            // 写入简单的样式代码
+            // Write simple style code
             helper.style.lang = &apos;css&apos;;
             helper.style.code = `
                 .wrapper {
@@ -1053,8 +1053,8 @@ function formPlugin(): GenCodePlugin {
     };
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h3&gt;效果示例&lt;/h3&gt;
-&lt;p&gt;根据上面的 schema 和插件，我们会得到下面的结果：&lt;/p&gt;
+&lt;h3&gt;Example Output&lt;/h3&gt;
+&lt;p&gt;With the schema and plugin above, we get the following result:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;[
     {
         &quot;ext&quot;: &quot;vue&quot;,
@@ -1068,7 +1068,7 @@ function formPlugin(): GenCodePlugin {
     }
 ]
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;其中 vue 的代码如下:&lt;/p&gt;
+&lt;p&gt;Here is the generated Vue code:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;template&amp;gt;
     &amp;lt;IxForm class=&quot;wrapper&quot; :labelCol=&quot;4&quot;&amp;gt;
         &amp;lt;IxFormItem :colonless=&quot;false&quot; :label=&quot;$i(&apos;i18n_key.platform_name&apos;)&quot;&amp;gt;
@@ -1091,257 +1091,251 @@ import { IxForm, IxFormItem, IxInput, IxIcon } from &apos;@idux-vue2&apos;;
 }
 &amp;lt;/style&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;i18n 词条文件如下：&lt;/p&gt;
+&lt;p&gt;And the i18n entries file:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&quot;i18n_key.platform_name&quot;: &quot;平台名称&quot;
 &quot;i18n_key.input_placeholder&quot;: &quot;请输入平台名称&quot;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;生成代码优化&lt;/h2&gt;
-&lt;p&gt;使用 d2c 生成的代码，复制到项目中，有 &lt;code&gt;eslint&lt;/code&gt; 报错。落地场景约生成 250 行 vue 代码，有13 &lt;code&gt;eslint&lt;/code&gt; 报错。 业务人员反馈，吧生成出来的代码改到不报错，功能正常，和去项目模块 copy 相似代码后再进行修改，提效不明显。 使用我们内部工具生成出来代码一堆报错，在落地的时候会有很大的阻碍，业务人员会质疑我们工具不好用！心理上就会抵触使用。&lt;/p&gt;
-&lt;h3&gt;eslint 问题分析&lt;/h3&gt;
+&lt;h2&gt;Optimizing Generated Code&lt;/h2&gt;
+&lt;p&gt;When code generated by D2C is copied into a project, it produces &lt;code&gt;eslint&lt;/code&gt; errors. In real-world scenarios, roughly 250 lines of generated Vue code had 13 &lt;code&gt;eslint&lt;/code&gt; errors. Business developers reported that fixing the generated code until it had no errors and worked properly didn&apos;t offer a noticeable productivity boost compared to copying similar code from an existing module and modifying it. When an internal tool outputs code full of errors, it creates significant friction during adoption—developers start questioning whether the tool is actually useful and become reluctant to use it.&lt;/p&gt;
+&lt;h3&gt;Analyzing the ESLint Issues&lt;/h3&gt;
 &lt;blockquote&gt;
-&lt;p&gt;多余函数变量声明&lt;/p&gt;
+&lt;p&gt;Unused function parameter declarations&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;&lt;img src=&quot;unused_function_param.png&quot; alt=&quot;unused_function_param&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;unused_function_param.png&quot; alt=&quot;unused function parameter&quot; /&gt;&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;hook解构多余变量&lt;/p&gt;
+&lt;p&gt;Unused variables destructured from hooks&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;&lt;img src=&quot;unused_hook_var.png&quot; alt=&quot;unused_hook_var&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;unused_hook_var.png&quot; alt=&quot;unused hook variable&quot; /&gt;&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;导入变量未使用&lt;/p&gt;
+&lt;p&gt;Unused imports&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;&lt;img src=&quot;unused_import.png&quot; alt=&quot;unused_import&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;其中，声明变量未使用约占全部 &lt;code&gt;eslint&lt;/code&gt; 问题数量的 70%&lt;/p&gt;
-&lt;p&gt;为什么不在插件侧按需声明变量呢？因为这样会使得代码的按需声明变得很复杂。变量声明有嵌套关系。&lt;/p&gt;
-&lt;p&gt;举个例子，为了使得插件的编写简单，我们一般检测到存在&lt;code&gt;table&lt;/code&gt;场景，则自动注入全部&lt;code&gt;table&lt;/code&gt;场景相关的业务代码。&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;if (视觉稿存在表格) {
-    以字符串形式往 script 部分
-    注入 分页逻辑
-    注入 排序、筛选变化重新请求逻辑
-    注入 勾选列和删除联动逻辑
+&lt;p&gt;&lt;img src=&quot;unused_import.png&quot; alt=&quot;unused import&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Unused declared variables account for roughly 70% of all &lt;code&gt;eslint&lt;/code&gt; issues.&lt;/p&gt;
+&lt;p&gt;Why not declare variables strictly on demand inside the plugins? Because that makes conditional variable declaration very complicated—variable declarations have nested dependencies.&lt;/p&gt;
+&lt;p&gt;For example, to keep plugin authoring simple, whenever we detect a &lt;code&gt;table&lt;/code&gt; scenario, we automatically inject all business logic related to tables:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;if (the design contains a table) {
+    // append as strings to the script section:
+    // inject pagination logic
+    // inject re-fetching logic on sort/filter changes
+    // inject row selection and delete linkage logic
     ...
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;在 hook解构多余变量 场景中，如果视觉稿中没有涉及删除的操作，那么&lt;code&gt;deleteFn&lt;/code&gt;就无需生成，往上的&lt;code&gt;selectCol&lt;/code&gt;变量也无需生成，若也没用到分页器组件，则&lt;code&gt;page&lt;/code&gt;分页器变量也无需声明，且&lt;code&gt;tableHook&lt;/code&gt;的声明以及他的&lt;code&gt;import&lt;/code&gt;导入可能都是多余的。&lt;/p&gt;
-&lt;p&gt;如果需要精细化的判断，那么&lt;code&gt;if&lt;/code&gt;语句会非常多非常复杂，还是尽量用工具自动化处理这些&lt;/p&gt;
-&lt;h3&gt;eslint autofix&lt;/h3&gt;
+&lt;p&gt;In the case of unused variables destructured from a hook, if the design doesn&apos;t involve deletion, then &lt;code&gt;deleteFn&lt;/code&gt; doesn&apos;t need to be generated; upstream, the &lt;code&gt;selectCol&lt;/code&gt; variable isn&apos;t needed either; if no pagination component is used, the &lt;code&gt;page&lt;/code&gt; variable isn&apos;t needed either; and both the &lt;code&gt;tableHook&lt;/code&gt; declaration and its &lt;code&gt;import&lt;/code&gt; statement might end up unused.&lt;/p&gt;
+&lt;p&gt;Handling all of these with fine-grained checks would lead to an overwhelming number of complex &lt;code&gt;if&lt;/code&gt; statements. It is much better to automate this cleanup with tooling.&lt;/p&gt;
+&lt;h3&gt;ESLint Autofix&lt;/h3&gt;
 &lt;p&gt;https://eslint.org/docs/latest/rules/no-unused-vars&lt;/p&gt;
-&lt;p&gt;官方有规则报错，但是没有自动修复，所以需要人工写一个 fixer 规则去自动删除无用变量&lt;/p&gt;
-</content:encoded></item><item><title>在 JavaScript 模块中导入非 JavaScript 资源</title><link>https://dabuside.github.io/posts/import_attributes/</link><guid isPermaLink="true">https://dabuside.github.io/posts/import_attributes/</guid><description>Import Assertions Syntax</description><pubDate>Tue, 28 Nov 2023 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;导入断言（Import Assertions）&lt;/h2&gt;
-&lt;p&gt;最初的 &lt;code&gt;Import Assertions&lt;/code&gt; 导入断言提案规定 &lt;code&gt;JavaScript&lt;/code&gt; 模块能够通过显式的类型断言来导入非 &lt;code&gt;JavaScript&lt;/code&gt; 资源。这对于处理各种类型的模块（尤其是 &lt;code&gt;JSON&lt;/code&gt; 模块）非常重要。&lt;/p&gt;
-&lt;p&gt;其语法如下：&lt;/p&gt;
+&lt;p&gt;The official rule reports errors, but it does not provide an autofix, so we need to write a custom fixer rule to automatically remove unused variables.&lt;/p&gt;
+</content:encoded></item><item><title>Importing Non-JavaScript Resources in JavaScript Modules</title><link>https://dabuside.github.io/en/posts/import_attributes/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/import_attributes/</guid><description>Import Assertions Syntax</description><pubDate>Tue, 28 Nov 2023 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Import Assertions&lt;/h2&gt;
+&lt;p&gt;The original &lt;code&gt;Import Assertions&lt;/code&gt; proposal specified a way for &lt;code&gt;JavaScript&lt;/code&gt; modules to import non-&lt;code&gt;JavaScript&lt;/code&gt; resources using explicit type assertions. This is important for handling various module types (especially &lt;code&gt;JSON&lt;/code&gt; modules).&lt;/p&gt;
+&lt;p&gt;Its syntax is as follows:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;import json from &quot;./foo.json&quot; assert { type: &quot;json&quot; };
 &lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;:::note
-&lt;code&gt;Import Assertions&lt;/code&gt;语法提案在&lt;code&gt;v8引擎 v12.3&lt;/code&gt;实装，计划于&lt;code&gt;v12.6&lt;/code&gt;版本取消对应的支持。&lt;/p&gt;
-&lt;p&gt;2020 年 9 月，&lt;code&gt;Import Assertions&lt;/code&gt;提案更新由&lt;code&gt;Stage 2&lt;/code&gt;阶段进入&lt;code&gt;Stage 3&lt;/code&gt;阶段&lt;/p&gt;
-&lt;p&gt;2023 年 2 月，&lt;code&gt;Import Assertions&lt;/code&gt;提案更新为导入属性&lt;code&gt;Import Attributes&lt;/code&gt;，并从&lt;code&gt;Stage 3&lt;/code&gt;阶段撤回至&lt;code&gt;Stage 2&lt;/code&gt;，极为少见的撤回了多个浏览器引擎已经支持的特性语法提案&lt;/p&gt;
-&lt;p&gt;2023 年 3 月，&lt;code&gt;Import Assertions&lt;/code&gt;提案更新为&lt;code&gt;Import Attributes&lt;/code&gt;，并进入&lt;code&gt;Stage 3&lt;/code&gt;阶段
+The &lt;code&gt;Import Assertions&lt;/code&gt; syntax proposal was implemented in &lt;code&gt;V8 v12.3&lt;/code&gt;, and support for it is scheduled to be removed in &lt;code&gt;v12.6&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;In September 2020, the &lt;code&gt;Import Assertions&lt;/code&gt; proposal advanced from &lt;code&gt;Stage 2&lt;/code&gt; to &lt;code&gt;Stage 3&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;In February 2023, the &lt;code&gt;Import Assertions&lt;/code&gt; proposal was updated to &lt;code&gt;Import Attributes&lt;/code&gt; and reverted from &lt;code&gt;Stage 3&lt;/code&gt; back to &lt;code&gt;Stage 2&lt;/code&gt;—an extremely rare pullback of a feature syntax proposal already supported by multiple browser engines.&lt;/p&gt;
+&lt;p&gt;In March 2023, the &lt;code&gt;Import Assertions&lt;/code&gt; proposal was updated to &lt;code&gt;Import Attributes&lt;/code&gt; and advanced to &lt;code&gt;Stage 3&lt;/code&gt;.
 :::&lt;/p&gt;
-&lt;h3&gt;导入断言（Import Assertions）提案的初衷&lt;/h3&gt;
-&lt;p&gt;然而，有人担心在导入 &lt;code&gt;JSON&lt;/code&gt; 模块和无法执行代码的类似模块类型时可能会发生权限提升。当脚本导入它打算作为 &lt;code&gt;JSON&lt;/code&gt; 模块的内容时，如果响应服务器意外提供了不同的 &lt;code&gt;MIME&lt;/code&gt; 类型，则可能会导致代码意外执行。解决方案是在 &lt;code&gt;MIME&lt;/code&gt; 类型之外的某个地方以某种方式指示模块是 &lt;code&gt;JSON&lt;/code&gt;，或者一般来说，不执行。导入断言提供了这样做的方法。除了 &lt;code&gt;JSON&lt;/code&gt; 模块之外，受此安全问题阻止的拟议 &lt;code&gt;ES&lt;/code&gt; 模块类型还包括 &lt;code&gt;CSS&lt;/code&gt; 模块和可能的 &lt;code&gt;HTML&lt;/code&gt; 模块。&lt;/p&gt;
-&lt;h3&gt;导入断言（Import Assertions）存在的问题&lt;/h3&gt;
-&lt;p&gt;但是，仅断言语义有一个致命缺陷。在 Web 上，&lt;code&gt;HTTP&lt;/code&gt; 请求的形状因所请求资源的类型而异。例如，标头&lt;code&gt;Accept&lt;/code&gt;会影响响应的 &lt;code&gt;MIME&lt;/code&gt; 类型，而&lt;code&gt;Sec-Fetch-Dest&lt;/code&gt;元数据标头会影响 Web 服务器是接受还是拒绝请求。由于导入断言无法影响如何加载模块，因此它无法更改 HTTP 请求的形状。所请求资源的类型还会影响使用哪些内容安全策略：导入断言无法与 Web 的安全模型正确配合使用。&lt;/p&gt;
-&lt;h2&gt;更新后的提案：导入属性（Import Attributes）&lt;/h2&gt;
-&lt;h3&gt;新语法&lt;/h3&gt;
-&lt;p&gt;将关键字从&lt;code&gt;assert&lt;/code&gt;更改为&lt;code&gt;with&lt;/code&gt;&lt;/p&gt;
+&lt;h3&gt;Original Motivation for Import Assertions&lt;/h3&gt;
+&lt;p&gt;However, there were concerns about potential privilege escalation when importing &lt;code&gt;JSON&lt;/code&gt; modules and similar non-executable module types. When a script imports something it intends to treat as a &lt;code&gt;JSON&lt;/code&gt; module, unexpected code execution could occur if the server unexpectedly responds with a different &lt;code&gt;MIME&lt;/code&gt; type. The solution is to somehow indicate outside of the &lt;code&gt;MIME&lt;/code&gt; type that the module is &lt;code&gt;JSON&lt;/code&gt;, or more generally, should not be executed. Import assertions provided a way to do this. Beyond &lt;code&gt;JSON&lt;/code&gt; modules, other proposed &lt;code&gt;ES&lt;/code&gt; module types blocked by this security concern include &lt;code&gt;CSS&lt;/code&gt; modules and potentially &lt;code&gt;HTML&lt;/code&gt; modules.&lt;/p&gt;
+&lt;h3&gt;Problems with Import Assertions&lt;/h3&gt;
+&lt;p&gt;However, assertion-only semantics have a fatal flaw. On the Web, the shape of an &lt;code&gt;HTTP&lt;/code&gt; request varies depending on the type of resource being requested. For example, the &lt;code&gt;Accept&lt;/code&gt; header affects the &lt;code&gt;MIME&lt;/code&gt; type of the response, and the &lt;code&gt;Sec-Fetch-Dest&lt;/code&gt; metadata header affects whether a web server accepts or rejects the request. Because import assertions cannot influence how a module is loaded, they cannot change the shape of the HTTP request. The type of resource requested also affects which Content Security Policy applies: import assertions cannot integrate properly with the Web&apos;s security model.&lt;/p&gt;
+&lt;h2&gt;The Updated Proposal: Import Attributes&lt;/h2&gt;
+&lt;h3&gt;New Syntax&lt;/h3&gt;
+&lt;p&gt;Change the keyword from &lt;code&gt;assert&lt;/code&gt; to &lt;code&gt;with&lt;/code&gt;:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;import json from &quot;./foo.json&quot; with { type: &quot;json&quot; };
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;动态导入&lt;/p&gt;
+&lt;p&gt;Dynamic import:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;import(&quot;foo.json&quot;, { with: { type: &quot;json&quot; } })
 &lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;:::CAUTION
-&lt;code&gt;Eslint&lt;/code&gt;不支持解析该语法，因为其仅支持 &lt;code&gt;State 4&lt;/code&gt;阶段的提案&lt;/p&gt;
-&lt;p&gt;&lt;code&gt;Typesctipt&lt;/code&gt;支持该语法&lt;/p&gt;
-&lt;p&gt;&lt;code&gt;Chrome 123&lt;/code&gt;以及&lt;code&gt;Node v20.10.0&lt;/code&gt;后原生支持该语法
+&lt;code&gt;ESLint&lt;/code&gt; does not support parsing this syntax because it only supports &lt;code&gt;Stage 4&lt;/code&gt; proposals.&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;TypeScript&lt;/code&gt; supports this syntax.&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;Chrome 123&lt;/code&gt; and &lt;code&gt;Node v20.10.0&lt;/code&gt; and later support this syntax natively.
 :::&lt;/p&gt;
-&lt;h3&gt;差异与改进&lt;/h3&gt;
+&lt;h3&gt;Differences and Improvements&lt;/h3&gt;
 &lt;ul&gt;
-&lt;li&gt;允许&lt;code&gt;Import Assertions&lt;/code&gt;导入属性影响模块加载&lt;/li&gt;
+&lt;li&gt;Allow &lt;code&gt;Import Attributes&lt;/code&gt; to affect module loading&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;这是 TC39 根据 HTML 反馈制定的主要目标。属性现在可以成为缓存键的一部分（以前可以，但不鼓励这样做），并且它们可用于影响模块的获取/解释方式。&lt;/p&gt;
+&lt;p&gt;This was the primary goal TC39 set in response to feedback from HTML. Attributes can now be part of the cache key (this was previously possible, though discouraged), and they can be used to influence how a module is fetched and interpreted.&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;尽早规定不支持属性导入的异常抛出&lt;/li&gt;
+&lt;li&gt;Throw early for unsupported import attributes&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;为了最大限度地提高可移植性，导入断言提案的先前版本忽略了主机不支持的任何断言。这是最好的选择，因为除非有人明确期望断言抛出，否则可以继续跨环境工作。现在导入属性可以改变导入模块的结果，忽略它们可能会完全改变模块的运行时行为（例如想想&lt;code&gt;type: &quot;css-inject-global&quot;&lt;/code&gt;vs &lt;code&gt;type: &quot;css-module&quot;&lt;/code&gt;），最好尽早抛出出错。&lt;/p&gt;
-&lt;h2&gt;参考资料&lt;/h2&gt;
+&lt;p&gt;To maximize portability, the earlier version of the Import Assertions proposal ignored any assertion that the host did not support. That made sense because code could continue working across environments unless someone explicitly expected an assertion to throw. Now that import attributes can change the result of importing a module, ignoring them could completely alter the module&apos;s runtime behavior (consider, for example, &lt;code&gt;type: &quot;css-inject-global&quot;&lt;/code&gt; vs. &lt;code&gt;type: &quot;css-module&quot;&lt;/code&gt;), so it is better to throw an error as early as possible.&lt;/p&gt;
+&lt;h2&gt;References&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;https://v8.dev/features/import-attributes&lt;/li&gt;
 &lt;li&gt;https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/import&lt;/li&gt;
 &lt;li&gt;https://github.com/tc39/proposal-import-attributes&lt;/li&gt;
 &lt;/ul&gt;
-</content:encoded></item><item><title>pnpm lockfile 的不兼容性</title><link>https://dabuside.github.io/posts/pnpm_lockfile_version/</link><guid isPermaLink="true">https://dabuside.github.io/posts/pnpm_lockfile_version/</guid><pubDate>Sun, 22 Oct 2023 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;问题&lt;/h2&gt;
-&lt;p&gt;由于 &lt;code&gt;npm&lt;/code&gt; 包管理工具较为低效，前端圈出现了很多热门的第三方包管理工具。&lt;/p&gt;
-&lt;p&gt;如&lt;code&gt;pnpm&lt;/code&gt;，&lt;code&gt;yarn&lt;/code&gt;。这些依赖包管理工具为了高效安装、解析依赖包，均会生成独特的&lt;code&gt;lock&lt;/code&gt;锁文件。用来指定一个项目中成千上万直接依赖包、间接依赖包的版本信息。&lt;/p&gt;
-&lt;p&gt;然而，这些独特的&lt;code&gt;lock&lt;/code&gt;锁文件不仅无法跨工具兼容，还经常无法同工具跨版本兼容。即导致安装后依赖的版本与锁文件的版本不一致，导致项目无法启动。&lt;/p&gt;
-&lt;p&gt;如&lt;/p&gt;
+</content:encoded></item><item><title>pnpm Lockfile Incompatibility</title><link>https://dabuside.github.io/en/posts/pnpm_lockfile_version/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/pnpm_lockfile_version/</guid><pubDate>Sun, 22 Oct 2023 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Problem&lt;/h2&gt;
+&lt;p&gt;Because &lt;code&gt;npm&lt;/code&gt; is relatively slow, many popular third-party package managers have emerged in the frontend ecosystem, such as &lt;code&gt;pnpm&lt;/code&gt; and &lt;code&gt;yarn&lt;/code&gt;. To install and resolve dependencies efficiently, these package managers each generate their own unique &lt;code&gt;lock&lt;/code&gt; file to pin the versions of thousands of direct and transitive dependencies in a project.&lt;/p&gt;
+&lt;p&gt;However, these custom &lt;code&gt;lock&lt;/code&gt; files are not only incompatible across different tools—they are also frequently incompatible across different versions of the same tool. This causes installed dependency versions to diverge from the lockfile, breaking project startup.&lt;/p&gt;
+&lt;p&gt;For example:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;code&gt;pnpm&lt;/code&gt; 生成的 &lt;code&gt;pnpm-lock.yaml&lt;/code&gt; 文件，无法被&lt;code&gt;yarn&lt;/code&gt;，&lt;code&gt;npm&lt;/code&gt;等工具 1:1兼容，需要使用 &lt;code&gt;pnpm&lt;/code&gt; 才能安装&lt;/li&gt;
-&lt;li&gt;&lt;code&gt;pnpm v6.35.1&lt;/code&gt; 生成的 &lt;code&gt;pnpm-lock.yaml&lt;/code&gt; 文件 &lt;code&gt;lockfileVersion: 5.3&lt;/code&gt;，无法被高版本 &lt;code&gt;pnpm v7&lt;/code&gt; 读取，也无法被低版本 &lt;code&gt;pnpm v5&lt;/code&gt; 读取，甚至跨中版本仍有可能读取失败。&lt;/li&gt;
+&lt;li&gt;The &lt;code&gt;pnpm-lock.yaml&lt;/code&gt; file generated by &lt;code&gt;pnpm&lt;/code&gt; cannot be used 1:1 with &lt;code&gt;yarn&lt;/code&gt;, &lt;code&gt;npm&lt;/code&gt;, or other tools; you have to install with &lt;code&gt;pnpm&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;A &lt;code&gt;pnpm-lock.yaml&lt;/code&gt; file generated by &lt;code&gt;pnpm v6.35.1&lt;/code&gt; uses &lt;code&gt;lockfileVersion: 5.3&lt;/code&gt;, which cannot be read by a newer &lt;code&gt;pnpm v7&lt;/code&gt; or an older &lt;code&gt;pnpm v5&lt;/code&gt;—even minor-version jumps can sometimes fail to parse.&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;:::caution
-&lt;code&gt;pnpm&lt;/code&gt; 锁因为不兼容而读取解析失败的时候，会无视锁文件信息，重新解析依赖关系，并再次生成&lt;code&gt;lockfile&lt;/code&gt;。因此，很多项目换包管理器版本重装依赖后，会导致项目无法启动
+When &lt;code&gt;pnpm&lt;/code&gt; fails to parse a lockfile due to incompatibility, it ignores the lockfile, re-resolves the dependency graph from scratch, and generates a new &lt;code&gt;lockfile&lt;/code&gt;. That&apos;s why many projects fail to start after reinstalling dependencies with a different package manager version.
 :::&lt;/p&gt;
-&lt;p&gt;公司内部项目众多，有的工程需要使用&lt;code&gt;pnpm@6.35.1&lt;/code&gt;，有的要使用&lt;code&gt;pnpm@8.5.1&lt;/code&gt;，有的要使用&lt;code&gt;yarn@classic&lt;/code&gt;。&lt;/p&gt;
-&lt;p&gt;A项目需要 &lt;em&gt;pnpm@6.35.1&lt;/em&gt;&lt;/p&gt;
-&lt;p&gt;B项目需要 &lt;em&gt;pnpm@8.5.1&lt;/em&gt;&lt;/p&gt;
-&lt;p&gt;C项目要需要 &lt;em&gt;yarn@classic&lt;/em&gt;&lt;/p&gt;
-&lt;p&gt;由于包管理工具是全局安装的，如果出现两个项目，需要同一个包管理工具的不同版本时，就需要重新安装对应版本的依赖工具，再进行依赖安装、更新。十分麻烦，而且经常会忘记。若使用了错误的包管理工具进行安装依赖，会导致整个依赖树被重新创建，还得删除整个&lt;code&gt;node_modules&lt;/code&gt;后切换正确的包管理工具再进行安装依赖。&lt;/p&gt;
-&lt;h2&gt;解决方案&lt;/h2&gt;
-&lt;p&gt;对此，&lt;code&gt;node&lt;/code&gt; 官方开发了 &lt;a href=&quot;https://github.com/nodejs/corepack&quot;&gt;corepack&lt;/a&gt; 包管理工具。在安装、更新依赖之前，可以自动下载（激活）指定的包管理工具，再进行安装。即可实现同时使用一个包管理工具的不同版本。&lt;/p&gt;
-&lt;p&gt;我们仅需 &lt;code&gt;node &amp;gt; 14.19.0&lt;/code&gt; 并启用 &lt;em&gt;corepack&lt;/em&gt;  &lt;code&gt;corepack enable&lt;/code&gt;。
-随后在&lt;code&gt;package.json&lt;/code&gt;文件写入&lt;/p&gt;
+&lt;p&gt;We have many internal projects at the company: some need &lt;code&gt;pnpm@6.35.1&lt;/code&gt;, some need &lt;code&gt;pnpm@8.5.1&lt;/code&gt;, and some need &lt;code&gt;yarn@classic&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;Project A needs &lt;em&gt;pnpm@6.35.1&lt;/em&gt;.&lt;/p&gt;
+&lt;p&gt;Project B needs &lt;em&gt;pnpm@8.5.1&lt;/em&gt;.&lt;/p&gt;
+&lt;p&gt;Project C needs &lt;em&gt;yarn@classic&lt;/em&gt;.&lt;/p&gt;
+&lt;p&gt;Because package managers are installed globally, whenever two projects require different versions of the same package manager, you have to reinstall the matching version of the tool before installing or updating dependencies. That&apos;s tedious and easy to forget. If you accidentally run the wrong version, the entire dependency tree gets recreated, forcing you to delete &lt;code&gt;node_modules&lt;/code&gt;, switch to the right version, and reinstall everything.&lt;/p&gt;
+&lt;h2&gt;Solution&lt;/h2&gt;
+&lt;p&gt;To solve this, the &lt;code&gt;node&lt;/code&gt; team built &lt;a href=&quot;https://github.com/nodejs/corepack&quot;&gt;corepack&lt;/a&gt;. Before installing or updating dependencies, it automatically downloads (activates) the specified package manager version and then runs the install, allowing different versions of the same package manager to coexist seamlessly.&lt;/p&gt;
+&lt;p&gt;All you need is &lt;code&gt;node &amp;gt; 14.19.0&lt;/code&gt; and to enable &lt;em&gt;corepack&lt;/em&gt; with &lt;code&gt;corepack enable&lt;/code&gt;.
+Then add the following to &lt;code&gt;package.json&lt;/code&gt;:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;{
   &quot;packageManager&quot;: &quot;&amp;lt;package manager name&amp;gt;@&amp;lt;version&amp;gt;&quot;
 } 
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;如&lt;code&gt;&quot;packageManager&quot;: &quot;pnpm@8.5.1&quot;&lt;/code&gt;&lt;/p&gt;
-&lt;h2&gt;内网使用&lt;/h2&gt;
-&lt;p&gt;当&lt;code&gt;corepack&lt;/code&gt;遇到指定的包管理版本工具，本地不存在的时候，&lt;code&gt;corepack&lt;/code&gt;便会尝试从官方源&lt;code&gt;https://registry.npmjs.org/&lt;/code&gt;获取。&lt;code&gt;corepack&lt;/code&gt;支持更换源，但是我们内网源的网络协议是&lt;code&gt;http&lt;/code&gt;的。&lt;code&gt;corepack&lt;/code&gt;并没有提供支持 &lt;a href=&quot;https://github.com/nodejs/corepack/issues/293&quot;&gt;issue&lt;/a&gt;。&lt;/p&gt;
+&lt;p&gt;For example: &lt;code&gt;&quot;packageManager&quot;: &quot;pnpm@8.5.1&quot;&lt;/code&gt;.&lt;/p&gt;
+&lt;h2&gt;Using It on an Intranet&lt;/h2&gt;
+&lt;p&gt;When &lt;code&gt;corepack&lt;/code&gt; encounters a specified package manager version that doesn&apos;t exist locally, it tries to fetch it from the official registry &lt;code&gt;https://registry.npmjs.org/&lt;/code&gt;. &lt;code&gt;corepack&lt;/code&gt; supports configuring a custom registry, but our internal registry uses &lt;code&gt;http&lt;/code&gt;, which &lt;code&gt;corepack&lt;/code&gt; does not support (&lt;a href=&quot;https://github.com/nodejs/corepack/issues/293&quot;&gt;issue&lt;/a&gt;).&lt;/p&gt;
 &lt;p&gt;:::note
-内网开发真是艰难，很多问题根本不是问题，但是在内网就是个大坑
+Intranet development is tough—plenty of non-issues become major pitfalls behind a corporate firewall.
 :::&lt;/p&gt;
-&lt;p&gt;对于离线安装，&lt;code&gt;corepack&lt;/code&gt;提供了&lt;code&gt;hydrate&lt;/code&gt;的安装形式&lt;/p&gt;
+&lt;p&gt;For offline installation, &lt;code&gt;corepack&lt;/code&gt; provides the &lt;code&gt;hydrate&lt;/code&gt; mechanism:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;
-&lt;p&gt;在能联网的电脑，执行&lt;code&gt;corepack prepare &amp;lt;package manager name&amp;gt;@&amp;lt;version&amp;gt; -o &lt;/code&gt;并将生成的文件&lt;code&gt;corepack.tgz&lt;/code&gt;拷贝至内网&lt;/p&gt;
-&lt;/li&gt;
-&lt;li&gt;
-&lt;p&gt;在内网，执行&lt;code&gt;corepack hydrate &amp;lt;path/to/corepack.tgz&amp;gt;&lt;/code&gt;，即可离线安装对应版本的包管理工具。&lt;/p&gt;
-&lt;/li&gt;
+&lt;li&gt;On a machine with internet access, run &lt;code&gt;corepack prepare &amp;lt;package manager name&amp;gt;@&amp;lt;version&amp;gt; -o&lt;/code&gt; and copy the generated &lt;code&gt;corepack.tgz&lt;/code&gt; file into the intranet.&lt;/li&gt;
+&lt;li&gt;On the intranet machine, run &lt;code&gt;corepack hydrate &amp;lt;path/to/corepack.tgz&amp;gt;&lt;/code&gt; to install that package manager version offline.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;至此，在指定了&lt;code&gt;packageManager&lt;/code&gt;的项目内安装依赖，&lt;code&gt;corepack&lt;/code&gt;会自动切换到所需的版本，从而保证安装出正确的依赖。&lt;/p&gt;
-</content:encoded></item><item><title>如何处理 npm 包中的静态资源</title><link>https://dabuside.github.io/posts/asset_in_npm_package/</link><guid isPermaLink="true">https://dabuside.github.io/posts/asset_in_npm_package/</guid><description>ship assets in a npm package</description><pubDate>Sat, 01 Apr 2023 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;背景&lt;/h2&gt;
+&lt;p&gt;From then on, whenever you install dependencies inside a project that specifies &lt;code&gt;packageManager&lt;/code&gt;, &lt;code&gt;corepack&lt;/code&gt; will automatically switch to the required version and ensure the right dependencies are installed.&lt;/p&gt;
+</content:encoded></item><item><title>How to Handle Static Assets in an npm Package</title><link>https://dabuside.github.io/en/posts/asset_in_npm_package/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/asset_in_npm_package/</guid><description>ship assets in a npm package</description><pubDate>Sat, 01 Apr 2023 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Background&lt;/h2&gt;
 &lt;p&gt;:::note
-该场景与如下 issue 是同一个问题&lt;/p&gt;
+This scenario is the same problem described in the following issue:&lt;/p&gt;
 &lt;p&gt;https://github.com/webpack/webpack/issues/7353
 :::&lt;/p&gt;
-&lt;p&gt;大屏项目需要运行时远程加载业务组件，其中业务组件 npm 包涉及一些静态资源，如背景图，字体文件。之前的处理方式是，图片，字体打包成 base64 到业务组件的 js 中。&lt;/p&gt;
-&lt;p&gt;一般情况下，组件内引用字体、图片等资源，打包为 js 文件时，直接导出资源的话，生成的 js 代码是将静态资源以相对路径的方式引用，所有的静态资源会存放到相对路径对应的文件夹中。&lt;/p&gt;
-&lt;p&gt;这样做存在的问题是，组件打包后 js 中的相对路径是写死的，每个项目的静态资源存放路径又不一样，一旦项目的静态资源路径和组件 js 中的路径不一样，资源引用就失败了。&lt;/p&gt;
-&lt;p&gt;我们在构建业务组件库 npm 包的时候，需要考虑如何处理这些静态资源。&lt;/p&gt;
-&lt;p&gt;如下图中基础环状饼图为远程加载的业务组件，其中的蓝色背景图即为业务组件饼图所需的静态图片资源。
-&lt;img src=&quot;demo.png&quot; alt=&quot;demo&quot; /&gt;&lt;/p&gt;
-&lt;h2&gt;业界方案&lt;/h2&gt;
-&lt;p&gt;目前业界对 npm 包中静态资源的处理一般为两种&lt;/p&gt;
+&lt;p&gt;A big-screen dashboard project needs to remotely load business components at runtime, and those component npm packages contain static assets such as background images and font files. Previously, we bundled images and fonts as base64 directly into each business component&apos;s JS file.&lt;/p&gt;
+&lt;p&gt;Normally, when a component references fonts, images, or other assets and is bundled into JS, exporting those assets directly results in hardcoded relative paths in the generated JS, with all static assets stored in the corresponding relative directory.&lt;/p&gt;
+&lt;p&gt;The problem is that the relative paths baked into the bundled JS are fixed, while every host project stores its static assets in a different path. Once the host project&apos;s asset path differs from the path inside the component&apos;s JS, loading the assets fails.&lt;/p&gt;
+&lt;p&gt;So when building a business component library as an npm package, we need to think carefully about how to handle these static assets.&lt;/p&gt;
+&lt;p&gt;In the screenshot below, the basic donut pie chart is a remotely loaded business component, and its blue background image is a static image asset required by that component.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;demo.en.png&quot; alt=&quot;Demo of a remotely loaded donut pie chart component with a static background image&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Industry Approaches&lt;/h2&gt;
+&lt;p&gt;Today, there are generally two common ways to handle static assets in npm packages:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;所有静态资源打包成 base64 放入 js 文件中&lt;/li&gt;
-&lt;li&gt;让用户自行决定如何引用静态资源&lt;/li&gt;
+&lt;li&gt;Inline all static assets as base64 into the JS file.&lt;/li&gt;
+&lt;li&gt;Let consumers decide how to reference the static assets.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;他们的缺陷也都很明显&lt;/p&gt;
+&lt;p&gt;The drawbacks of both are clear:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;静态资源转 base64 后体积会大30%。且需要图片+组件渲染代码资源一起下载后，才能渲染。效果不如先加载组件渲染，后请求图片来的丝滑。&lt;/li&gt;
-&lt;li&gt;如 idux 的 svg 引用，需要让用户手动拷贝 svg 图片到静态资源文件夹下，再到代码中设置图标的加载函数。如果遇到业务组件库更新频繁的情况，操作上比较麻烦。&lt;/li&gt;
-&lt;li&gt;业务组件后续会支持外部导入。外部导入的业务组件的静态资源可能和内部业务组件静态资源重名。&lt;/li&gt;
-&lt;li&gt;业务组件的代码，在业务组件的目录内，业务组件的图片放在平台侧的静态文件夹下，等于在两个库分别管理图片和代码，版本管理不清晰，也容易误操作。&lt;/li&gt;
+&lt;li&gt;Converting static assets to base64 increases payload size by about 30%. Moreover, the images and component rendering code must finish downloading together before anything can render, which feels less smooth than rendering the component first and fetching images afterward.&lt;/li&gt;
+&lt;li&gt;Similar to how idux handles SVG icons, consumers must manually copy SVG files into their static assets directory and configure an icon loader function in code. When the component library updates frequently, this becomes tedious to maintain.&lt;/li&gt;
+&lt;li&gt;Business components will later support external imports, and static assets from externally imported components might collide in name with internal component assets.&lt;/li&gt;
+&lt;li&gt;Component code lives inside the component directory, while component images live in the host platform&apos;s static folder. Managing code and images in two separate repositories makes versioning unclear and invites mistakes.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2&gt;我的方案&lt;/h2&gt;
-&lt;p&gt;使用&lt;code&gt;import.meta.url + new URL()&lt;/code&gt;去标记资源相对位置&lt;/p&gt;
-&lt;p&gt;import.meta是&lt;strong&gt;ES2020&lt;/strong&gt;的新规范，import.meta对象提供模块加载相关的元数据。如该模块从哪里加载的。&lt;/p&gt;
-&lt;p&gt;假设组件A的组件目录结构如下&lt;/p&gt;
+&lt;h2&gt;My Approach&lt;/h2&gt;
+&lt;p&gt;Use &lt;code&gt;import.meta.url + new URL()&lt;/code&gt; to express relative asset locations.&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;import.meta&lt;/code&gt; is an &lt;strong&gt;ES2020&lt;/strong&gt; specification feature. The &lt;code&gt;import.meta&lt;/code&gt; object exposes metadata related to module loading—such as the URL from which the module was loaded.&lt;/p&gt;
+&lt;p&gt;Suppose component A has the following directory structure:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;componentA/
 ├─ index.js
 ├─ img.png
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;其中，index.js的代码如下&lt;/p&gt;
-&lt;pre&gt;&lt;code&gt;//若index.js从 ui.com/bigscreen/static/componentA/index.js加载，那么import.meta.url就是这个路径
-//通过new URL拼装，可以实现相对路径指向
-//img = ui.com/bigscreen/static/componentA/img.png
+&lt;p&gt;And &lt;code&gt;index.js&lt;/code&gt; contains the following code:&lt;/p&gt;
+&lt;pre&gt;&lt;code&gt;// If index.js is loaded from ui.com/bigscreen/static/componentA/index.js, then import.meta.url is that URL
+// Combining it with new URL resolves the relative path
+// img = ui.com/bigscreen/static/componentA/img.png
 const img = new URL(&apos;./image.png&apos;, import.meta.url)
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;上述一行代码即实现了从资源相对路径指向。&lt;/p&gt;
-&lt;p&gt;这个方案比上述两个业界常见方案的优点是&lt;/p&gt;
+&lt;p&gt;That single line achieves relative path resolution for the asset.&lt;/p&gt;
+&lt;p&gt;Compared with the two common industry approaches, the advantages are:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;组件文件和图片文件放在一起管理，比较清晰&lt;/li&gt;
-&lt;li&gt;业务方使用组件，拷贝资源到静态资源文件夹&lt;/li&gt;
-&lt;li&gt;业务方无需手动添加静态资源到对应目录&lt;/li&gt;
-&lt;li&gt;为浏览器原生语法，兼容性chrome63+&lt;/li&gt;
+&lt;li&gt;Component code and image files are managed together, which is much clearer.&lt;/li&gt;
+&lt;li&gt;When consumers use the component, assets are copied to the static assets folder.&lt;/li&gt;
+&lt;li&gt;Consumers do not need to manually place static assets into the corresponding directory.&lt;/li&gt;
+&lt;li&gt;It uses native browser syntax, compatible with Chrome 63+.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2&gt;兼容性&lt;/h2&gt;
+&lt;h2&gt;Compatibility&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;
-&lt;p&gt;esm场景，如通过&lt;code&gt;type=module&lt;/code&gt;方式加载的组件可以使用&lt;code&gt;import.meta.url&lt;/code&gt;属性
-如ie支持，umd方式加载的脚本，可以使用相似属性&lt;code&gt;document.currentScript.src&lt;/code&gt;支持&lt;/p&gt;
+&lt;p&gt;In ESM environments—such as components loaded with &lt;code&gt;type=module&lt;/code&gt;—you can use the &lt;code&gt;import.meta.url&lt;/code&gt; property.
+For environments such as IE or scripts loaded via UMD, the similar &lt;code&gt;document.currentScript.src&lt;/code&gt; property can be used instead.&lt;/p&gt;
 &lt;/li&gt;
 &lt;li&gt;
-&lt;p&gt;上述兼容转换可通过webpack5原生、rollup插件&lt;code&gt;@web/rollup-plugin-import-meta-assets&lt;/code&gt;支持。兼容esm，cjs，amd，umd，systemjs&lt;/p&gt;
+&lt;p&gt;The compatibility transform above is supported natively by webpack 5 and in Rollup via &lt;code&gt;@web/rollup-plugin-import-meta-assets&lt;/code&gt;, covering ESM, CJS, AMD, UMD, and SystemJS.&lt;/p&gt;
 &lt;/li&gt;
 &lt;li&gt;
-&lt;p&gt;vite启动dev需要配置optimizedeps关闭对应npm包预构建 &lt;a href=&quot;https://github.com/vitejs/vite/issues/8427&quot;&gt;issue&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;When running Vite in dev mode, you need to configure &lt;code&gt;optimizeDeps&lt;/code&gt; to disable pre-bundling for the corresponding npm package (&lt;a href=&quot;https://github.com/vitejs/vite/issues/8427&quot;&gt;issue&lt;/a&gt;).&lt;/p&gt;
 &lt;/li&gt;
 &lt;li&gt;
-&lt;p&gt;静态资源引用声明语句必须写在顶端。即script加上马上运行的地方，不能写在setup函数等延迟执行的地方。因为&lt;code&gt;document.currentScript&lt;/code&gt;对象只在对应脚本正在解析执行的时候有效。&lt;/p&gt;
+&lt;p&gt;The static asset reference statement must be placed at the top level—where it executes immediately when the script runs—not inside deferred code such as a &lt;code&gt;setup&lt;/code&gt; function. That is because &lt;code&gt;document.currentScript&lt;/code&gt; is only valid while the script is actively being parsed and executed.&lt;/p&gt;
 &lt;/li&gt;
 &lt;/ul&gt;
-</content:encoded></item><item><title>巨型项目重构记录（CI流程）</title><link>https://dabuside.github.io/posts/refactor_a_big_project_ci/</link><guid isPermaLink="true">https://dabuside.github.io/posts/refactor_a_big_project_ci/</guid><description>makefile to simple shell script</description><pubDate>Tue, 22 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;历史问题&lt;/h2&gt;
-&lt;p&gt;前后端没有分仓库管理的时候，前后端代码在同一个仓库内，且前后端构建在一个脚本内，由后端维护。&lt;/p&gt;
-&lt;p&gt;现在前端仓库从后端代码仓独立之后，后端不太管这一块。出问题需要自行排查解决。遗留问题老大难了。&lt;/p&gt;
-&lt;p&gt;原先的构建代码有 1000+ 行，而且还是以&lt;code&gt;makefile&lt;/code&gt;脚本写的，前端没人看得懂。。&lt;/p&gt;
+</content:encoded></item><item><title>Refactoring a Large Project (CI Pipeline)</title><link>https://dabuside.github.io/en/posts/refactor_a_big_project_ci/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/refactor_a_big_project_ci/</guid><description>Migrating from Makefile to a simple build script</description><pubDate>Tue, 22 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Background&lt;/h2&gt;
+&lt;p&gt;Before the frontend and backend were split into separate repositories, both lived in the same repo and were built by a single script maintained by the backend team.&lt;/p&gt;
+&lt;p&gt;After the frontend repo was separated from the backend repo, the backend team stopped looking after this part. Whenever something broke, we had to debug and fix it ourselves—the legacy debt was a massive headache.&lt;/p&gt;
+&lt;p&gt;The original build script was over 1,000 lines long and written in &lt;code&gt;makefile&lt;/code&gt;, which nobody on the frontend team could understand.&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;CI实在卡的不行，一次少说 30 分钟。&lt;/p&gt;
+&lt;p&gt;The CI was painfully slow—a single run took at least 30 minutes.&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;&lt;img src=&quot;old_ci.png&quot; alt=&quot;old_ci_time&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;old_ci.en.png&quot; alt=&quot;Old CI runtime&quot; /&gt;&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;原有CI流程也太多了&lt;/p&gt;
+&lt;p&gt;The existing CI pipeline also had way too many steps.&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;&lt;img src=&quot;process.png&quot; alt=&quot;process&quot; /&gt;&lt;/p&gt;
-&lt;h2&gt;梳理&lt;/h2&gt;
-&lt;p&gt;经过痛苦的 &lt;code&gt;makefile&lt;/code&gt; 学习之后，我发现卡的原因在于&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;process.en.png&quot; alt=&quot;Old CI process&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Root Cause Analysis&lt;/h2&gt;
+&lt;p&gt;After painfully learning &lt;code&gt;makefile&lt;/code&gt;, I found that the slowness came from two main issues:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;在打包脚本里面写安装软件，跑CI都需要安装&lt;code&gt;node&lt;/code&gt;,&lt;code&gt;git&lt;/code&gt;,&lt;code&gt;yarn&lt;/code&gt;等软件&lt;/li&gt;
-&lt;li&gt;CI是在 &lt;code&gt;shell runner&lt;/code&gt; 中执行的，而不是 &lt;code&gt;docker runner&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;The build script installed software on the fly—every CI run had to reinstall &lt;code&gt;node&lt;/code&gt;, &lt;code&gt;git&lt;/code&gt;, &lt;code&gt;yarn&lt;/code&gt;, and other tools.&lt;/li&gt;
+&lt;li&gt;CI jobs ran inside a &lt;code&gt;shell runner&lt;/code&gt; instead of a &lt;code&gt;docker runner&lt;/code&gt;.&lt;/li&gt;
 &lt;/ul&gt;
 &lt;blockquote&gt;
-&lt;p&gt;怎么破局&lt;/p&gt;
+&lt;p&gt;How to break the deadlock&lt;/p&gt;
 &lt;/blockquote&gt;
 &lt;ol&gt;
-&lt;li&gt;对于前端构建来说哪些流程是必要的？===&amp;gt;构建、上传代码&lt;/li&gt;
-&lt;li&gt;构建脚本中软件安装流程能否省略？===&amp;gt;迁移至docker image内&lt;/li&gt;
-&lt;li&gt;代码可读性不佳，如何优化？===&amp;gt;重构、提供完整的文档&lt;/li&gt;
+&lt;li&gt;Which steps are actually necessary for a frontend build? ===&amp;gt; Building and uploading artifacts.&lt;/li&gt;
+&lt;li&gt;Can we skip installing software inside the build script? ===&amp;gt; Move the environment setup into a Docker image.&lt;/li&gt;
+&lt;li&gt;Readability is terrible—how do we fix it? ===&amp;gt; Refactor and provide complete documentation.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;h2&gt;docker 简介&lt;/h2&gt;
-&lt;h3&gt;什么是docker？&lt;/h3&gt;
-&lt;p&gt;The Docker daemon（dockerd） docker服务端。主要功能是管理image container network等&lt;/p&gt;
-&lt;p&gt;The Docker client（docker） Docker前端。大部分用户通过docker前端来操作docker。主要功能是和dockerd通讯。&lt;/p&gt;
-&lt;p&gt;Docker registries 类似git，提供pull push commit tag等功能。主要是对docker image进行版本管理。&lt;/p&gt;
-&lt;p&gt;Images 只读模板，类似虚拟机镜像（win7+ie8;win7+ie10）&lt;/p&gt;
-&lt;p&gt;Containers 是 image 的可运行实例。&lt;/p&gt;
-&lt;h3&gt;什么是 gitlab runner？&lt;/h3&gt;
-&lt;p&gt;Runner是 gitlab ci cd 工作流钦定的执行套件。
+&lt;h2&gt;Docker Basics&lt;/h2&gt;
+&lt;h3&gt;What is Docker?&lt;/h3&gt;
+&lt;p&gt;The Docker daemon (&lt;code&gt;dockerd&lt;/code&gt;) is the Docker server. Its main responsibility is managing images, containers, networks, and more.&lt;/p&gt;
+&lt;p&gt;The Docker client (&lt;code&gt;docker&lt;/code&gt;) is the Docker CLI frontend. Most users interact with Docker through it, and it communicates with &lt;code&gt;dockerd&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;Docker registries are similar to Git, offering operations like &lt;code&gt;pull&lt;/code&gt;, &lt;code&gt;push&lt;/code&gt;, &lt;code&gt;commit&lt;/code&gt;, and &lt;code&gt;tag&lt;/code&gt;. They primarily handle versioning and distribution of Docker images.&lt;/p&gt;
+&lt;p&gt;Images are read-only templates, similar to VM images (e.g., Windows 7 + IE8; Windows 7 + IE10).&lt;/p&gt;
+&lt;p&gt;Containers are runnable instances of images.&lt;/p&gt;
+&lt;h3&gt;What is GitLab Runner?&lt;/h3&gt;
+&lt;p&gt;Runner is the official execution agent for GitLab CI/CD workflows.
 &lt;img src=&quot;gitlab_runner.png&quot; alt=&quot;gitlab_runner&quot; /&gt;&lt;/p&gt;
-&lt;h3&gt;不同 executor 有什么区别&lt;/h3&gt;
+&lt;h3&gt;Differences Between Executors&lt;/h3&gt;
 &lt;p&gt;&lt;img src=&quot;executor.png&quot; alt=&quot;executor&quot; /&gt;&lt;/p&gt;
-&lt;h2&gt;改造&lt;/h2&gt;
-&lt;h3&gt;制作前端构建环境 docker 镜像&lt;/h3&gt;
-&lt;p&gt;俺们吧所需的全部软件，安装到 docker 镜像里面，写成 docker file&lt;/p&gt;
-&lt;p&gt;再上传到公司的 docker harbor 镜像仓库&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;docker_harbor.png&quot; alt=&quot;docker_harbor&quot; /&gt;&lt;/p&gt;
-&lt;h3&gt;注册 docker gitlab runner 到项目&lt;/h3&gt;
-&lt;h3&gt;迁移 1000+ 行 makefile 构建到 node script&lt;/h3&gt;
-&lt;p&gt;&lt;img src=&quot;yaml.png&quot; alt=&quot;alt text&quot; /&gt;&lt;/p&gt;
-&lt;h2&gt;最终效果&lt;/h2&gt;
-&lt;p&gt;CI 流水线平均用时缩短 90%&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;new_ci.png&quot; alt=&quot;new_ci&quot; /&gt;&lt;/p&gt;
-</content:encoded></item><item><title>巨型项目重构记录（框架）</title><link>https://dabuside.github.io/posts/refactor_a_big_project_framework/</link><guid isPermaLink="true">https://dabuside.github.io/posts/refactor_a_big_project_framework/</guid><description>Ext 迁移 Vue</description><pubDate>Mon, 21 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;概要&lt;/h2&gt;
-&lt;p&gt;项目使用的 Ext 框架已经有10年以上历史。目前前端界知道使用过该框架的人非常少，而且难度大，导致上手成本非常高。一个从来没有做到 Ext 的新手至少要熟悉一个月以上，也只能处理纯粹的表单表格这种页面，对于稍微炫一点的页面无能为力，这时效率就非常低了。此前由于这些原因也导致人员培养困难、招不到人接手、公司内部只有少数前端熟悉该框架、新人较排斥。业务组之间协调人力由于框架上的差异也造成较大风险。&lt;/p&gt;
-&lt;h2&gt;行动&lt;/h2&gt;
-&lt;p&gt;重构不得不进行，有两种重构方式&lt;/p&gt;
-&lt;p&gt;首先，由 &lt;code&gt;Framework&lt;/code&gt; 提供的基础功能有&lt;/p&gt;
+&lt;h2&gt;Refactoring&lt;/h2&gt;
+&lt;h3&gt;Build a Docker Image for the Frontend Environment&lt;/h3&gt;
+&lt;p&gt;We installed all required tools into a Docker image, defined it in a Dockerfile, and pushed it to our company&apos;s Docker Harbor registry.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;docker_harbor.en.png&quot; alt=&quot;Docker Harbor registry&quot; /&gt;&lt;/p&gt;
+&lt;h3&gt;Register a Docker GitLab Runner for the Project&lt;/h3&gt;
+&lt;h3&gt;Migrate 1,000+ Lines of Makefile to a Node Script&lt;/h3&gt;
+&lt;p&gt;&lt;img src=&quot;yaml.png&quot; alt=&quot;CI YAML configuration&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Results&lt;/h2&gt;
+&lt;p&gt;Average CI pipeline duration dropped by 90%.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;new_ci.en.png&quot; alt=&quot;New CI runtime&quot; /&gt;&lt;/p&gt;
+</content:encoded></item><item><title>Refactoring a Massive Project (Framework)</title><link>https://dabuside.github.io/en/posts/refactor_a_big_project_framework/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/refactor_a_big_project_framework/</guid><description>Migrating from Ext to Vue</description><pubDate>Mon, 21 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Overview&lt;/h2&gt;
+&lt;p&gt;The Ext framework used by the project is over 10 years old. Very few frontend developers today have experience with it, and it is difficult to use, leading to an extremely steep learning curve. A newcomer who has never touched Ext needs at least a month just to get familiar with it—and even then can only handle plain form and table pages, while struggling with anything slightly flashier, making productivity very low. Historically, these issues also made training difficult, hiring replacements nearly impossible, left only a handful of internal developers familiar with the framework, and turned off new hires. Even shifting headcount across business teams carried significant risk because of the framework mismatch.&lt;/p&gt;
+&lt;h2&gt;Action&lt;/h2&gt;
+&lt;p&gt;A refactor had to happen, and there were two possible approaches.&lt;/p&gt;
+&lt;p&gt;First, here are the core capabilities provided by &lt;code&gt;Framework&lt;/code&gt;:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;路由&lt;/li&gt;
-&lt;li&gt;全局数据&lt;/li&gt;
-&lt;li&gt;页面导航框架&lt;/li&gt;
-&lt;li&gt;全局告警&lt;/li&gt;
-&lt;li&gt;页面多开&lt;/li&gt;
+&lt;li&gt;Routing&lt;/li&gt;
+&lt;li&gt;Global state / data&lt;/li&gt;
+&lt;li&gt;Page navigation shell&lt;/li&gt;
+&lt;li&gt;Global alerts&lt;/li&gt;
+&lt;li&gt;Multi-tab / multi-page support&lt;/li&gt;
 &lt;li&gt;10 more&lt;/li&gt;
 &lt;/ul&gt;
-&lt;h3&gt;Ext 嵌入 Vue&lt;/h3&gt;
-&lt;p&gt;Ext作为框架内嵌 vue&lt;/p&gt;
-&lt;p&gt;用简单代码来描述的话，仅需改造&lt;code&gt;LazyPageLoader&lt;/code&gt;，使得它可以创建一个空白节点，装载&lt;code&gt;vue示例&lt;/code&gt;上去，并在全局数据变化的时候强制让&lt;code&gt;VuePage&lt;/code&gt;去&lt;code&gt;reload&lt;/code&gt;&lt;/p&gt;
+&lt;h3&gt;Embedding Vue in Ext&lt;/h3&gt;
+&lt;p&gt;Use Ext as the outer framework and embed Vue inside it.&lt;/p&gt;
+&lt;p&gt;In simple terms, we only need to modify &lt;code&gt;LazyPageLoader&lt;/code&gt; so it can create a blank DOM node, mount a &lt;code&gt;Vue instance&lt;/code&gt; onto it, and force the &lt;code&gt;VuePage&lt;/code&gt; to &lt;code&gt;reload&lt;/code&gt; whenever global data changes.&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;ExtFramework&amp;gt;
   &amp;lt;LazyPageLoader&amp;gt;
     &amp;lt;ExtPage1 /&amp;gt;
@@ -1352,14 +1346,14 @@ const img = new URL(&apos;./image.png&apos;, import.meta.url)
 &amp;lt;/ExtFramework&amp;gt;;
 &lt;/code&gt;&lt;/pre&gt;
 &lt;ol&gt;
-&lt;li&gt;前期风险较小，不需要改原始的项目框架，只针对新的模块创建一个 Ext 容器将 Vue 挂载进去&lt;/li&gt;
-&lt;li&gt;最终并不能将 Ext 框架舍弃，首先你还是得会用 Ext 去创建一个页面&lt;/li&gt;
-&lt;li&gt;项目里面很多复杂的业务组件，换vue不现实；不换最终将变成Ext里面插入vue，vue里面又插入Ext&lt;/li&gt;
-&lt;li&gt;后面如果像去掉 Ext 外壳将对整个项目产生较大风险，测试量大。&lt;/li&gt;
+&lt;li&gt;Lower upfront risk: no changes needed to the original project framework—just create an Ext container to mount Vue for new modules.&lt;/li&gt;
+&lt;li&gt;You never truly get rid of Ext; you still need to know Ext just to create a page.&lt;/li&gt;
+&lt;li&gt;Many complex business components are unrealistic to rewrite in Vue. Leaving them as-is eventually leads to Vue embedded inside Ext, with Ext embedded back inside Vue.&lt;/li&gt;
+&lt;li&gt;Removing the Ext shell later will carry high risk for the entire project and require extensive testing.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;h3&gt;Vue 嵌入 Ext&lt;/h3&gt;
-&lt;p&gt;Ext作为框架内嵌 vue&lt;/p&gt;
-&lt;p&gt;则需要改造全部由&lt;code&gt;Framework&lt;/code&gt;提供的能力，但是改造的也会更彻底&lt;/p&gt;
+&lt;h3&gt;Embedding Ext in Vue&lt;/h3&gt;
+&lt;p&gt;Use Vue as the outer framework and embed Ext inside it.&lt;/p&gt;
+&lt;p&gt;This requires refactoring every capability provided by &lt;code&gt;Framework&lt;/code&gt;, but the migration is much more thorough.&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;&amp;lt;VueFramework&amp;gt;
   &amp;lt;LazyPageLoader&amp;gt;
     &amp;lt;VuePage1 /&amp;gt;
@@ -1374,83 +1368,83 @@ const img = new URL(&apos;./image.png&apos;, import.meta.url)
 
 &lt;/code&gt;&lt;/pre&gt;
 &lt;ol&gt;
-&lt;li&gt;可将复杂的Ext业务组件直接用Vue包裹起来，不需要特意去维护。&lt;/li&gt;
-&lt;li&gt;风险前移，只要前期预研方案产出充分，后期将基本不会对项目产生不可预知的风险，最终可实现逐步全部替换成新框架。&lt;/li&gt;
-&lt;li&gt;需要将原项目中所有以前的Ext载入流程全换成vue&lt;/li&gt;
-&lt;li&gt;原渲染形式将受较大影响&lt;/li&gt;
+&lt;li&gt;Complex Ext business components can be wrapped directly in Vue without needing dedicated maintenance.&lt;/li&gt;
+&lt;li&gt;Risk is front-loaded: as long as upfront technical research and design are thorough, there will be virtually no unpredictable risks later on, and the project can gradually replace everything with the new framework.&lt;/li&gt;
+&lt;li&gt;Every legacy Ext loading flow in the original project must be migrated to Vue.&lt;/li&gt;
+&lt;li&gt;Existing rendering patterns will be significantly affected.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;方案一属于风险前移型，前期做好充分的工作，后期将随心所欲；方案二属于风险后置型，要不就一直依附在Ext框架上，要不就后期处理原framework的逻辑&lt;/p&gt;
-</content:encoded></item><item><title>巨型项目重构记录（构建工具）</title><link>https://dabuside.github.io/posts/refactor_a_big_project_bundler/</link><guid isPermaLink="true">https://dabuside.github.io/posts/refactor_a_big_project_bundler/</guid><description>Webpack 迁移 Vite</description><pubDate>Sun, 20 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;大坑&lt;/h2&gt;
-&lt;p&gt;接手了一个历史 10+ 年，200+ 页面路由，js 文件 3000+，css/less 文件 2000+ 的巨型后台管理系统。它的脚手架是公司内部定制的&lt;code&gt;sfx&lt;/code&gt;，即深度封装的&lt;code&gt;webpack4&lt;/code&gt;。他的界面是长这个样子的。&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;image.png&quot; alt=&quot;ui&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;如下问题十分影响开发效率&lt;/p&gt;
+&lt;p&gt;Option 1 is a front-loaded risk approach—do thorough work upfront and you have full flexibility afterward. Option 2 is a back-loaded risk approach—you either stay tied to Ext indefinitely or have to rewrite the original framework logic later anyway.&lt;/p&gt;
+</content:encoded></item><item><title>Refactoring a Massive Project (Build Tooling)</title><link>https://dabuside.github.io/en/posts/refactor_a_big_project_bundler/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/refactor_a_big_project_bundler/</guid><description>Migrating from Webpack to Vite</description><pubDate>Sun, 20 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;The Giant Pit&lt;/h2&gt;
+&lt;p&gt;I took over a massive admin management system with 10+ years of history, 200+ page routes, 3,000+ JS files, and 2,000+ CSS/Less files. Its scaffolding was the company&apos;s internally customized &lt;code&gt;sfx&lt;/code&gt;, a heavily wrapped &lt;code&gt;webpack4&lt;/code&gt;. Its UI looked like this:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;image.en.png&quot; alt=&quot;ui&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;The following issues severely hurt development efficiency:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;项目 dev 时间在 3-4 min，修改 js 文件的 HMR 热更新时间基本在 30s+&lt;/li&gt;
-&lt;li&gt;业务框架为 Ext，新人上手成本极大，老人的开发效率也不如现代框架&lt;/li&gt;
-&lt;li&gt;CI 时间非常久，普遍需要 40 min&lt;/li&gt;
-&lt;li&gt;由于组件库框架使用 js 实现了一套样式系统，适配不同国际化语言需要编写侵入性代码，无法做到语言配置与代码隔离&lt;/li&gt;
+&lt;li&gt;Dev server startup took 3–4 min, and HMR updates when modifying JS files typically took 30s+.&lt;/li&gt;
+&lt;li&gt;The business framework was Ext, which had a steep learning curve for newcomers and lower development efficiency for veterans compared to modern frameworks.&lt;/li&gt;
+&lt;li&gt;CI builds were painfully slow, commonly taking 40 min.&lt;/li&gt;
+&lt;li&gt;Because the component library implemented its own styling system in JS, adapting to different i18n languages required intrusive code changes, making it impossible to separate language configuration from code.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;&lt;strong&gt;入项一年多后，准备进行大刀阔斧的改进&lt;/strong&gt;&lt;/p&gt;
-&lt;h2&gt;尝试 Webpack 调优&lt;/h2&gt;
-&lt;p&gt;挂载 Webpack 性能检测 &lt;a href=&quot;https://github.com/stephencookdev/speed-measure-webpack-plugin&quot;&gt;SMP 插件&lt;/a&gt;，校验 dev time 各个任务的运行时间&lt;/p&gt;
-&lt;p&gt;插件统计出的各个 loader 与 plugin 的运行时间如下&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;After more than a year on the project, it was time for a major overhaul.&lt;/strong&gt;&lt;/p&gt;
+&lt;h2&gt;Trying Webpack Tuning&lt;/h2&gt;
+&lt;p&gt;I attached the Webpack performance profiling &lt;a href=&quot;https://github.com/stephencookdev/speed-measure-webpack-plugin&quot;&gt;SMP plugin&lt;/a&gt; to measure the runtime of each task during dev startup.&lt;/p&gt;
+&lt;p&gt;The runtimes reported by the plugin for each loader and plugin were as follows:&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;统计插件本身会影响性能。总运行时间之和会大于总时间，因为任务是并行的&lt;/p&gt;
+&lt;p&gt;The profiling plugin itself affects performance. The sum of all runtimes exceeds the total time because tasks run in parallel.&lt;/p&gt;
 &lt;/blockquote&gt;
 &lt;ol&gt;
-&lt;li&gt;dev 启动总时间 4 min+&lt;/li&gt;
-&lt;li&gt;happypack + babel-loader + eslint-loader + vue-loader + ts-loader ~ 2~3 min (with cache)&lt;/li&gt;
-&lt;li&gt;css-loader + postcss-loader + less-loader + style-loader ~ 1-2 min (without cache)&lt;/li&gt;
+&lt;li&gt;Total dev startup time: 4 min+&lt;/li&gt;
+&lt;li&gt;happypack + babel-loader + eslint-loader + vue-loader + ts-loader ~ 2–3 min (with cache)&lt;/li&gt;
+&lt;li&gt;css-loader + postcss-loader + less-loader + style-loader ~ 1–2 min (without cache)&lt;/li&gt;
 &lt;li&gt;file-loader + url-loader + svgo-loader ~ 1 min&lt;/li&gt;
-&lt;li&gt;progress plugin ~ 4 min（progress 插件一直在运行，故 plugin 运行时间 === 总时间）&lt;/li&gt;
-&lt;li&gt;sourcemap 生成没有在统计范围内，肉眼察觉在 30s&lt;/li&gt;
+&lt;li&gt;progress plugin ~ 4 min (the progress plugin runs continuously, so its runtime equals the total time)&lt;/li&gt;
+&lt;li&gt;Sourcemap generation was not included in the stats, but visually it took around 30s&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;其中，js 相关 loader 处理文件 2000+，css 相关 loader 处理文件 1000+，可以明显察觉，dev 的启动瓶颈在于需要处理的文件太多了。即使有了缓存，速度仍然不理想。&lt;/p&gt;
+&lt;p&gt;Among these, JS-related loaders processed 2,000+ files and CSS-related loaders processed 1,000+ files. It was obvious that the dev startup bottleneck was simply the sheer number of files that had to be processed. Even with caching enabled, the speed remained unsatisfactory.&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;热更新 css 文件，大多是毫秒级响应。热更新 js 文件，大多数场景所需处理的文件仅少一两个量级，有 1/3 时间消耗在 sourcemap 生成&lt;/p&gt;
+&lt;p&gt;HMR for CSS files mostly responded in milliseconds. For JS files, most updates only reduced the number of files to process by one or two orders of magnitude, and about 1/3 of the time was spent generating sourcemaps.&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;核心问题在于 Webpack 对于懒编译支持很差。即无法按需编译。由于 200+页面路由全部都是懒加载的，完全可以访问到对应路由，再进行编译相关文件，无需提前将 200+路由页面事先编译好再启动。&lt;a href=&quot;https://webpack.js.org/configuration/experiments/#experimentslazycompilation&quot;&gt;webpack5.4 之后实验性支持懒编译&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;根据 &lt;a href=&quot;https://webpack.js.org/guides/build-performance/&quot;&gt;Webpack 官方调优指南&lt;/a&gt; 进行优化&lt;/p&gt;
+&lt;p&gt;The core issue was Webpack&apos;s poor support for lazy compilation—it could not compile on demand. Since all 200+ page routes were lazy-loaded, we could easily compile the relevant files only when a route was visited instead of pre-compiling all 200+ routes before startup. &lt;a href=&quot;https://webpack.js.org/configuration/experiments/#experimentslazycompilation&quot;&gt;Webpack 5.4+ experimentally supports lazy compilation&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;Following the &lt;a href=&quot;https://webpack.js.org/guides/build-performance/&quot;&gt;official Webpack build performance guide&lt;/a&gt;, I tried these optimizations:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;升级 Webpack 到最新版&lt;/li&gt;
-&lt;li&gt;精简 loader、plugin&lt;/li&gt;
-&lt;li&gt;第三方包 DLL 预编译&lt;/li&gt;
-&lt;li&gt;多线程&lt;/li&gt;
-&lt;li&gt;缓存&lt;/li&gt;
-&lt;li&gt;去除进度插件&lt;/li&gt;
+&lt;li&gt;Upgrade Webpack to the latest version&lt;/li&gt;
+&lt;li&gt;Trim unused loaders and plugins&lt;/li&gt;
+&lt;li&gt;Pre-compile third-party packages with DLL&lt;/li&gt;
+&lt;li&gt;Enable multi-threading&lt;/li&gt;
+&lt;li&gt;Enable caching&lt;/li&gt;
+&lt;li&gt;Remove the progress plugin&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;实验效果如下&lt;/p&gt;
+&lt;p&gt;The experimental results were:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;直接升级到 Webpack5 报错很多跑不动，短时间改不好，先搁置&lt;/li&gt;
-&lt;li&gt;去掉了没用的 loader，提升不明显&lt;/li&gt;
-&lt;li&gt;sfx 已集成预编译&lt;/li&gt;
-&lt;li&gt;sfx 已集成多线程插件&lt;/li&gt;
-&lt;li&gt;sfx 已集成缓存插件，修改 css 相关文件，热更新时间很短，暂时不加&lt;/li&gt;
-&lt;li&gt;有用！去除进度插件可以节约 30s 左右的启动速度，dev 速度也有对应比例提升&lt;/li&gt;
+&lt;li&gt;Upgrading directly to Webpack 5 threw tons of errors and wouldn&apos;t run; since it couldn&apos;t be fixed quickly, I shelved it.&lt;/li&gt;
+&lt;li&gt;Removing unused loaders didn&apos;t yield a noticeable speedup.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;sfx&lt;/code&gt; already had DLL pre-compilation built in.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;sfx&lt;/code&gt; already had a multi-threading plugin built in.&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;sfx&lt;/code&gt; already had a caching plugin built in; CSS HMR was already very fast, so I didn&apos;t add more for now.&lt;/li&gt;
+&lt;li&gt;Effective! Removing the progress plugin saved about 30s on startup, and dev speed improved proportionally.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;总体提升不明显，且热更新时间太长仍然是关键瓶颈。咨询公司内部其余采用 Webpack5 的大项目，热更新时间仍然不理想。看到 &lt;a href=&quot;https://github.com/sokra&quot;&gt;webpack 原作者&lt;/a&gt; 跑路去写 &lt;a href=&quot;https://github.com/vercel/turbo&quot;&gt;turbo&lt;/a&gt; ，以及 Vue CLI 进入维护模式，我觉得未来主流不会再是&lt;code&gt;Webpack&lt;/code&gt;，面对 3-5 年后的代码量增长，编译环节增加需求，还是尽早迁移到&lt;code&gt;Vite&lt;/code&gt;上比较好&lt;/p&gt;
-&lt;h2&gt;尝试 vite&lt;/h2&gt;
-&lt;p&gt;vite 使用 ESM 模块加载机制，热更新时候仅需更新少量文件，无需重新打包。且 vite 原生支持按需编译，即访问到某个页面，才会将需要的文件编译。&lt;/p&gt;
-&lt;p&gt;为了升级到 vite ，需要解决如下问题&lt;/p&gt;
+&lt;p&gt;Overall, the gains were modest, and slow HMR remained the key bottleneck. After checking with other large internal projects using Webpack 5, their HMR times were still unsatisfactory. Seeing the &lt;a href=&quot;https://github.com/sokra&quot;&gt;original author of Webpack&lt;/a&gt; move on to build &lt;a href=&quot;https://github.com/vercel/turbo&quot;&gt;Turbo&lt;/a&gt;, and Vue CLI entering maintenance mode, I felt &lt;code&gt;Webpack&lt;/code&gt; wouldn&apos;t remain the mainstream choice going forward. Facing 3–5 more years of codebase growth and additional compilation steps, migrating to &lt;code&gt;Vite&lt;/code&gt; sooner rather than later made more sense.&lt;/p&gt;
+&lt;h2&gt;Trying Vite&lt;/h2&gt;
+&lt;p&gt;Vite uses native ESM module loading, so HMR only updates a small number of files without re-bundling. Vite also natively supports on-demand compilation, compiling only the files needed for the page you visit.&lt;/p&gt;
+&lt;p&gt;To upgrade to Vite, the following problems had to be solved:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;ESM 所有模块均采用严格模式，原先存在很多非严格模式的用法，需要批量更新成严格模式&lt;/li&gt;
-&lt;li&gt;原先代码的模块化方式是 CommonJS， 需要批量更新成 ESM&lt;/li&gt;
-&lt;li&gt;他们配置文件上的差异转换，以及原先的 Webpack 插件重写成 rollup 插件&lt;/li&gt;
+&lt;li&gt;All ESM modules run in strict mode, whereas the existing codebase had many non-strict-mode patterns that needed to be batch-converted.&lt;/li&gt;
+&lt;li&gt;The existing module format was CommonJS, which needed to be batch-converted to ESM.&lt;/li&gt;
+&lt;li&gt;Translating differences in configuration files and rewriting existing Webpack plugins as Rollup plugins.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;h3&gt;严格模式转换&lt;/h3&gt;
-&lt;p&gt;Ext 框架是 09 年的产物，那时候还没有 ES6 继承相关的规范，为了在类之间方便创建继承关系，Ext 代码是这样描述继承的&lt;/p&gt;
+&lt;h3&gt;Strict Mode Conversion&lt;/h3&gt;
+&lt;p&gt;Ext is a framework from 2009, before ES6 class inheritance existed. To make defining inheritance between classes convenient, Ext code described inheritance like this:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;var Page = simpleExtend(SF.BasePage, {
     onLayout: function() {
-        // 效果类似于 this.super() 调用 SF.BasePage 父类的 onLayout 方法
+        // Similar to this.super(), calling the parent SF.BasePage&apos;s onLayout method
         this.callparent();
         console.log(&apos;custom layout&apos;);
     },
 });
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;code&gt;this.callparent&lt;/code&gt;的本质是通过&lt;code&gt;Function.prototype.caller&lt;/code&gt;这种&lt;a href=&quot;https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Function/caller&quot;&gt;非严格模式&lt;/a&gt;的寻址，找到父类的方法名并调用。等价于&lt;code&gt;this.callparent.caller.name.apply(this, arguments)&lt;/code&gt;&lt;/p&gt;
-&lt;p&gt;这种非严格模式调用，需要改成显式的对父级函数的调用，以满足严格模式（ES Modules）的要求&lt;/p&gt;
-&lt;p&gt;所以，上述代码需要转换成&lt;/p&gt;
+&lt;p&gt;Under the hood, &lt;code&gt;this.callparent&lt;/code&gt; relies on &lt;a href=&quot;https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Function/caller&quot;&gt;&lt;code&gt;Function.prototype.caller&lt;/code&gt;&lt;/a&gt;—a non-strict-mode lookup—to find the parent method name and invoke it. It is equivalent to &lt;code&gt;this.callparent.caller.name.apply(this, arguments)&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;These non-strict-mode calls had to be rewritten into explicit calls to the parent method to satisfy strict mode (ES Modules).&lt;/p&gt;
+&lt;p&gt;So the code above needs to be transformed into:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;var Page = simpleExtend(SF.BasePage, {
     onLayout: function() {
         SF.BasePage.prototype.onLayout.apply(this);
@@ -1458,7 +1452,7 @@ const img = new URL(&apos;./image.png&apos;, import.meta.url)
     },
 });
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;非严格模式继承 demo 如下&lt;/p&gt;
+&lt;p&gt;Here is a demo of non-strict-mode inheritance:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;function simpleExtend(base, props) {
     function NewConstructor() {
         base.apply(this, arguments);
@@ -1508,31 +1502,31 @@ var Page = simpleExtend(SF.BasePage, {
 var p = new Page();
 p.onLayout();
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;还可参见&lt;a href=&quot;https://cdn.sencha.com/ext/gpl/3.4.1.1/docs/source/Ext.html&quot;&gt;Ext 源码完整实现&lt;/a&gt;&lt;/p&gt;
-&lt;h4&gt;Babel 插件&lt;/h4&gt;
-&lt;p&gt;现在的问题就在于，项目中 2000+ 的 js 文件几乎每个都涉及到这种非严格模式调用，靠人工肯定是不现实的。最好是写一个插件批量完成这种的转换。&lt;/p&gt;
-&lt;p&gt;其中，Babel 插件做这个最合适了。&lt;/p&gt;
-&lt;p&gt;Babel 是一个编译器，他能将代码 code 转换为另一种形式的 code。大体流程如下&lt;/p&gt;
+&lt;p&gt;You can also refer to the &lt;a href=&quot;https://cdn.sencha.com/ext/gpl/3.4.1.1/docs/source/Ext.html&quot;&gt;full Ext source implementation&lt;/a&gt;.&lt;/p&gt;
+&lt;h4&gt;Babel Plugin&lt;/h4&gt;
+&lt;p&gt;The problem was that nearly every one of the 2,000+ JS files in the project contained these non-strict-mode calls, making manual conversion unrealistic. The best approach was to write a plugin to batch-transform them.&lt;/p&gt;
+&lt;p&gt;A Babel plugin was the ideal tool for this.&lt;/p&gt;
+&lt;p&gt;Babel is a compiler that transforms code into another form of code. The general pipeline looks like:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;const ast = parse(code);
 const astTransformed = transform(ast);
 const codeNew = generate(astTransformed);
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;我们要做的就是编写一个 AST 转换插件，他会集成到&lt;code&gt;transform&lt;/code&gt;流程中，对 AST 进行修改，以达到最终效果。&lt;/p&gt;
-&lt;p&gt;&lt;code&gt;this.callParent()&lt;/code&gt;在 AST 结构树中的表示如下&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;ast1.png&quot; alt=&quot;ast1&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;我们需要&lt;/p&gt;
+&lt;p&gt;What we need to do is write an AST transformation plugin that plugs into the &lt;code&gt;transform&lt;/code&gt; phase and modifies the AST to produce the desired output.&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;this.callParent()&lt;/code&gt; is represented in the AST as follows:&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;ast1.en.png&quot; alt=&quot;ast1&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;We need to:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;找到&lt;code&gt;this.callparent()&lt;/code&gt;的 AST 节点&lt;/li&gt;
-&lt;li&gt;找到 Extend 继承的父类节点&lt;/li&gt;
-&lt;li&gt;找到 Extend 继承的父类节点的方法&lt;/li&gt;
-&lt;li&gt;根据2，3拿到的信息修改 1 节点的内容&lt;/li&gt;
+&lt;li&gt;Find the AST node for &lt;code&gt;this.callparent()&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Find the parent class node passed to Extend&lt;/li&gt;
+&lt;li&gt;Find the method name on the object passed to Extend&lt;/li&gt;
+&lt;li&gt;Rewrite node 1 using the information gathered in steps 2 and 3&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;简易示例如下&lt;/p&gt;
+&lt;p&gt;A simplified example looks like this:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;Identifier(path) {
-    // 1. 找到`this.callparent()`的 AST 节点
+    // 1. Find the AST node for `this.callparent()`
     if (path.node.name === &quot;callparent&quot;) {
 
-        // 2. 找到 Extend 继承的父类节点
+        // 2. Find the parent class node passed to Extend
         const extendPath = path.findParent(
             (p) =&amp;gt;
                 p.node.type === &quot;CallExpression&quot; &amp;amp;&amp;amp;
@@ -1540,7 +1534,7 @@ const codeNew = generate(astTransformed);
         );
         const extendNode = extendPath.node.arguments[0];
 
-        // 3. 找到 Extend 继承的父类节点的方法
+        // 3. Find the method name on the object passed to Extend
         const methodPath = path.findParent(
             (p) =&amp;gt; p.node.type === &quot;ObjectProperty&quot;,
         );
@@ -1548,17 +1542,17 @@ const codeNew = generate(astTransformed);
 
         const extendString = `${extendNode.object.name}.${extendNode.property.name}.prototype.${methodString}.`;
 
-        // 4. 根据 methodPath extendPath 拿到的信息修改 1 节点的内容
+        // 4. Rewrite node 1 using the info from methodPath and extendPath
         path.parentPath.parentPath.replaceWithSourceString(
             `${extendString}apply(this)`,
         );
     }
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;&lt;a href=&quot;https://astexplorer.net/#/gist/d56c1a29f344c5c6b73cf316e08a93a9/138db87532b490f063cacb23d47cb121f47ae6b5&quot;&gt;示例playground&lt;/a&gt;&lt;/p&gt;
-&lt;h4&gt;Edge Case&lt;/h4&gt;
-&lt;p&gt;写这种转换插件，大约 20% 的时间是用在写最常规的流程的，其余 80% 的时间都是处理 Edge Case 的，项目只要一大，就会发现什么写法都有&lt;/p&gt;
-&lt;p&gt;父类指向不清晰&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;https://astexplorer.net/#/gist/d56c1a29f344c5c6b73cf316e08a93a9/138db87532b490f063cacb23d47cb121f47ae6b5&quot;&gt;Example playground&lt;/a&gt;&lt;/p&gt;
+&lt;h4&gt;Edge Cases&lt;/h4&gt;
+&lt;p&gt;When writing this kind of transform plugin, about 20% of the time goes into the standard happy path, and the remaining 80% goes into handling edge cases. Once a project gets large enough, you encounter every imaginable coding pattern:&lt;/p&gt;
+&lt;p&gt;Ambiguous parent class reference:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;let grid = new Ext.extend(SF.grid.GeneralGrid, {
     initComponent: function () {
         this.portDisplayField = this._createDisplayField({
@@ -1569,7 +1563,7 @@ const codeNew = generate(astTransformed);
     }
 });
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;函数入参使用 Default parameters 语法，解构等语法&lt;/p&gt;
+&lt;p&gt;Function parameters using default parameters, destructuring, etc.:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;let Win = Ext.extend(SF.form.FormWindow, {
     constructor (cfg = {}) {
         cfg.form = new Form();
@@ -1577,7 +1571,7 @@ const codeNew = generate(astTransformed);
     }
 });
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;非赋值语句&lt;/p&gt;
+&lt;p&gt;Non-assignment statements:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;new Ext.extend(ContainerCombo, {
     expand () {
         this.callParent();
@@ -1585,14 +1579,14 @@ const codeNew = generate(astTransformed);
     },
 });
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;... 太多了。&lt;/p&gt;
-&lt;p&gt;我开始能理解 eslint 规则为什么不好写了。举个例子，未声明变量提示，&lt;a href=&quot;https://github.com/eslint/eslint/blob/main/tests/lib/rules/no-unused-vars.js&quot;&gt;代码&lt;/a&gt;只需要 800 行，但是&lt;a href=&quot;https://github.com/eslint/eslint/blob/main/lib/rules/no-unused-vars.js&quot;&gt;测试用例&lt;/a&gt;足足有 1800 行&lt;/p&gt;
-&lt;p&gt;还能说啥呢，只能是一个一个加到测试用例里面，继续爬坑。&lt;/p&gt;
+&lt;p&gt;... and way too many more.&lt;/p&gt;
+&lt;p&gt;I started to understand why ESLint rules are so hard to write. For example, for the unused variable warning rule, the &lt;a href=&quot;https://github.com/eslint/eslint/blob/main/tests/lib/rules/no-unused-vars.js&quot;&gt;code&lt;/a&gt; is only 800 lines, while the &lt;a href=&quot;https://github.com/eslint/eslint/blob/main/lib/rules/no-unused-vars.js&quot;&gt;test cases&lt;/a&gt; are a whopping 1,800 lines.&lt;/p&gt;
+&lt;p&gt;What else can you do? Just add them to the test suite one by one and keep grinding through the pitfalls.&lt;/p&gt;
 &lt;h4&gt;Recast&lt;/h4&gt;
-&lt;p&gt;好不容易吧所有场景的转换都处理完，又发现一个问题。明明一个文件只修改了少了的 AST 节点内容，怎么最终生成的文件有巨大的 diff 差异？&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;diff-large.png&quot; alt=&quot;diff-large&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;项目中没有引用 prettier 等统一格式化工具，只有 eslint autofix。重新 eslint 排版后，仍有大量差异信息。应该是 Babel 在 generate 流程，将所有 AST 当作全新的 AST 去生成了。因为项目组里面有 20 来个人，我这 diff 差异太大的话，会给组内其他人员上库代码造成严重的冲突问题。必须要解决一下。&lt;/p&gt;
-&lt;p&gt;通过一番搜索，了解到有这样一个工具 &lt;code&gt;Recast&lt;/code&gt;，它可以实现精准修改特定 AST 节点，而不影响其他节点，集成到 babel 中也特别方便。&lt;/p&gt;
+&lt;p&gt;After finally handling all the transformation scenarios, I ran into another issue. Even when a file only had a tiny AST node modified, why did the generated file have a huge diff?&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;diff-large.en.png&quot; alt=&quot;diff-large&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;The project didn&apos;t use a unified formatter like Prettier—only ESLint autofix. Even after re-running ESLint formatting, there were still massive diffs. It turned out that Babel&apos;s &lt;code&gt;generate&lt;/code&gt; phase prints the entire AST as if it were brand new. Since there were around 20 developers on the team, diffs this huge would cause severe merge conflicts for everyone else committing code. This had to be fixed.&lt;/p&gt;
+&lt;p&gt;After some searching, I discovered &lt;code&gt;Recast&lt;/code&gt;, a tool that precisely modifies only the targeted AST nodes without disturbing the rest of the file, and it integrates easily with Babel:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;import { parse, print } from &quot;recast&quot;;
 import { transformFromAstSync } from &quot;@babel/core&quot;;
 export function babelRecast(code) {
@@ -1603,12 +1597,12 @@ export function babelRecast(code) {
   return result;
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;Recast 的原理就是对比修改前后的 AST 节点信息，找到被修改的 AST 节点，再进行精准修改。&lt;/p&gt;
-&lt;p&gt;而 Babel 则是直接根据修改后的 AST 节点（丢弃 loc 位置信息）重新生成代码。&lt;/p&gt;
-&lt;p&gt;最终的效果如下&lt;/p&gt;
+&lt;p&gt;Recast works by diffing the AST nodes before and after transformation, locating only the modified nodes, and updating them precisely.&lt;/p&gt;
+&lt;p&gt;Babel, on the other hand, regenerates code directly from the modified AST nodes (discarding &lt;code&gt;loc&lt;/code&gt; position information).&lt;/p&gt;
+&lt;p&gt;The final result looked like this:&lt;/p&gt;
 &lt;p&gt;&lt;img src=&quot;diff-small.png&quot; alt=&quot;diff-small&quot; /&gt;&lt;/p&gt;
-&lt;h3&gt;CommonJS 批量转 ESM&lt;/h3&gt;
-&lt;p&gt;由于 CommonJS 的导入导出语法比上述场景多得多，自己短时间内完整实现一套 AST 转换不现实。且市面上有很多 CJS 转 ESM 的工具，秉着不造轮子的理念，逐一尝试了 star 较多或者 npm download 数量较大的开源方案&lt;/p&gt;
+&lt;h3&gt;Batch-Converting CommonJS to ESM&lt;/h3&gt;
+&lt;p&gt;Because CommonJS import/export syntax is much more varied than the scenario above, writing a complete AST transformer from scratch in a short time was unrealistic. There were also plenty of existing CJS-to-ESM tools on the market, so rather than reinventing the wheel, I tried popular open-source solutions with high GitHub stars or npm downloads one by one:&lt;/p&gt;
 &lt;ul&gt;
 &lt;li&gt;https://github.com/lebab/lebab&lt;/li&gt;
 &lt;li&gt;https://github.com/5to6/5to6-codemod&lt;/li&gt;
@@ -1616,10 +1610,10 @@ export function babelRecast(code) {
 &lt;li&gt;https://github.com/tnfe/wp2vite&lt;/li&gt;
 &lt;li&gt;https://www.npmjs.com/package/@rollup/plugin-commonjs&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;但是没有一个能完美解决项目里面的场景的。甚至不少开源转换方案，在最基本的导入导出场景都错误处理。&lt;/p&gt;
-&lt;h4&gt;模块导入导出的关键差异&lt;/h4&gt;
-&lt;p&gt;最主要的问题在于&lt;code&gt;require&lt;/code&gt;相关的语法是&lt;strong&gt;运行时&lt;/strong&gt;决定哪些模块导入导出的，而&lt;code&gt;import&lt;/code&gt;相关语法是&lt;strong&gt;编译时&lt;/strong&gt;决定哪些模块导入导出的。&lt;/p&gt;
-&lt;p&gt;举个例子，模块 A 使用 CJS 语法声明了一个导出对象 obj&lt;/p&gt;
+&lt;p&gt;None of them could cleanly handle all the patterns in our project. Quite a few open-source converters even mishandled the most basic import/export cases.&lt;/p&gt;
+&lt;h4&gt;Key Differences Between Module Import and Export&lt;/h4&gt;
+&lt;p&gt;The biggest issue is that &lt;code&gt;require&lt;/code&gt; determines imports and exports at &lt;strong&gt;runtime&lt;/strong&gt;, whereas &lt;code&gt;import&lt;/code&gt; determines them at &lt;strong&gt;compile time&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;For example, module A uses CommonJS to declare an exported object &lt;code&gt;obj&lt;/code&gt;:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;var obj = {
 	foo() {
 		return 2 + 2;
@@ -1629,11 +1623,11 @@ export function babelRecast(code) {
 };
 module.exports = obj;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;模块 B 中这些 CJS 导入都是合法的，即便没有显式声明这部分导出，因为这部分是运行时的函数调用而已&lt;/p&gt;
+&lt;p&gt;In module B, both of these CJS imports are valid even without explicitly declaring named exports, because &lt;code&gt;require&lt;/code&gt; is just a runtime function call:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;var pkg = require(&apos;b.js&apos;);
 var { foo } = require(&apos;b.js&apos;);
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;若上述导出代码转换为 ESM，则应为&lt;/p&gt;
+&lt;p&gt;When converted to ESM, the export code above needs to become:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;export function foo() {
 	return 2 + 2;
 }
@@ -1641,26 +1635,26 @@ export const bar = 3;
 export const baz = new RegExp(&quot;&quot;);
 export default { foo, bar, baz };
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;即如何处理导出模块，与导入上使用的语法关系相当大。为了兼容&lt;em&gt;大部分&lt;/em&gt;导入场景，导出部分需要显式声明&lt;/p&gt;
+&lt;p&gt;In other words, how a module&apos;s exports should be rewritten depends heavily on how it is imported elsewhere. To stay compatible with &lt;em&gt;most&lt;/em&gt; import patterns, the exporting module needs to explicitly declare:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;每个子模块导出的内容，即&lt;code&gt;export const xxx&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;默认导出的内容，即&lt;code&gt;export default xxx&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Each named export (&lt;code&gt;export const xxx&lt;/code&gt;)&lt;/li&gt;
+&lt;li&gt;The default export (&lt;code&gt;export default xxx&lt;/code&gt;)&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;且导入语法不能有多级解构&lt;/p&gt;
-&lt;p&gt;如&lt;/p&gt;
+&lt;p&gt;Additionally, ESM import syntax does not support nested destructuring.&lt;/p&gt;
+&lt;p&gt;For example:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;const {
   a: { b: c },
 } = require(&quot;b.js&quot;);
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;没有对于的 ESM 导入语法支持，只能处理成默认导出，并额外增加赋值语句&lt;/p&gt;
+&lt;p&gt;There is no equivalent ESM import syntax for this, so it has to be converted to a default import followed by a separate destructuring assignment:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;import bMod from &apos;b.js&apos;;
 const {
   a: { b: c },
 } = bMod;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h4&gt;过于高级的语法&lt;/h4&gt;
-&lt;p&gt;由于项目中使用了一些 Stage 3 Proposal 的语法，如&lt;code&gt;??&lt;/code&gt;,&lt;code&gt;?.&lt;/code&gt;，导致很多转换器在解析环节生成 AST 就出错了，必须 fork 项目，进入源码，升级解析器才能支持将代码处理成 AST 节点树&lt;/p&gt;
-&lt;h4&gt;Edge Case&lt;/h4&gt;
+&lt;h4&gt;Syntax Too New for Older Parsers&lt;/h4&gt;
+&lt;p&gt;Because the project used some Stage 3 proposal syntax such as &lt;code&gt;??&lt;/code&gt; and &lt;code&gt;?.&lt;/code&gt;, many converters crashed right at the AST parsing stage. I had to fork those projects, dive into their source code, and upgrade their parsers just to build the AST.&lt;/p&gt;
+&lt;h4&gt;Edge Cases&lt;/h4&gt;
 &lt;pre&gt;&lt;code&gt;// condition import
 const img = isEnglish ? require(&apos;img_en.jpg&apos;) ? : require(&apos;img_cn.jpg&apos;);
 &lt;/code&gt;&lt;/pre&gt;
@@ -1679,30 +1673,30 @@ module.exports = {
     a,
 };
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h4&gt;处理方式&lt;/h4&gt;
-&lt;p&gt;优先选择采用 jscodeshift 方案的代码。因为他们一般都有插件化，可以单独启用禁用某种转换逻辑。这样一种语法一种语法转换，不容易出错。每个开源方案都是部分正确的，需要吧正确的部分找出来，屏蔽错误的部分。再编码开源方案未解决的部分&lt;/p&gt;
-&lt;p&gt;由于该部分的语法以及边界场景比上述严格模式转换要多得多，即使在有很多开源产品的帮助下，完成转换仍然花费了数倍与上述严格模式转换的时间&lt;/p&gt;
-&lt;h2&gt;最终效果&lt;/h2&gt;
+&lt;h4&gt;Approach&lt;/h4&gt;
+&lt;p&gt;I prioritized tools built on &lt;code&gt;jscodeshift&lt;/code&gt;, because they are usually plugin-based and let you enable or disable individual transforms. Converting one syntax pattern at a time is much less error-prone. Every open-source tool gets part of it right—you just need to keep the parts that work, disable the parts that break, and write custom transforms for what the open-source tools don&apos;t cover.&lt;/p&gt;
+&lt;p&gt;Because the syntax and edge cases here were far more numerous than in the strict mode conversion, even with help from many open-source tools, this conversion still took several times longer than the strict mode conversion above.&lt;/p&gt;
+&lt;h2&gt;Final Results&lt;/h2&gt;
 &lt;ul&gt;
-&lt;li&gt;热启动时间 30s&lt;/li&gt;
-&lt;li&gt;HMR 时间 1s 内&lt;/li&gt;
+&lt;li&gt;Cold/dev startup time: 30s&lt;/li&gt;
+&lt;li&gt;HMR time: under 1s&lt;/li&gt;
 &lt;/ul&gt;
-</content:encoded></item><item><title>javascript 绕过反调试</title><link>https://dabuside.github.io/posts/javascript_anti_anti_debug/</link><guid isPermaLink="true">https://dabuside.github.io/posts/javascript_anti_anti_debug/</guid><pubDate>Thu, 10 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;p&gt;直接绕过三种反调试&lt;/p&gt;
+</content:encoded></item><item><title>Bypassing JavaScript Anti-Debugging</title><link>https://dabuside.github.io/en/posts/javascript_anti_anti_debug/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/javascript_anti_anti_debug/</guid><pubDate>Thu, 10 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;p&gt;Directly bypasses three kinds of anti-debugging techniques:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;无限 &lt;code&gt;debugger&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;getter 陷阱&lt;/li&gt;
-&lt;li&gt;无限 &lt;code&gt;console.clear()&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Infinite &lt;code&gt;debugger&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Getter traps&lt;/li&gt;
+&lt;li&gt;Infinite &lt;code&gt;console.clear()&lt;/code&gt;&lt;/li&gt;
 &lt;/ul&gt;
 &lt;p&gt;https://chromewebstore.google.com/detail/anti-anti-debug/mnmnmcmdkigakhlfkcdimghndnmomfeo&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;image.png&quot; alt=&quot;img&quot; /&gt;&lt;/p&gt;
-</content:encoded></item><item><title>javascript 反调试</title><link>https://dabuside.github.io/posts/javascript_anti_debug/</link><guid isPermaLink="true">https://dabuside.github.io/posts/javascript_anti_debug/</guid><pubDate>Thu, 10 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;背景&lt;/h2&gt;
-&lt;p&gt;&lt;code&gt;js&lt;/code&gt; 代码在客户端运行，&lt;code&gt;chrome dev tools&lt;/code&gt;提供了完善的调试能力。&lt;/p&gt;
-&lt;p&gt;假如要做一个考试系统或者学习系统，客户端代码必然掺杂许多内部实现逻辑，如题目下发，做题，提交答案等等。开发者肯定是不想让第三方了解内部实现原理。&lt;/p&gt;
-&lt;p&gt;这里介绍几种 &lt;code&gt;js&lt;/code&gt; 反调试技术。如检测调试到就上报系统、检测调试到页面就清空不运行等等，增大破解难度。&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;image.png&quot; alt=&quot;anti-anti-debug&quot; /&gt;&lt;/p&gt;
+</content:encoded></item><item><title>JavaScript Anti-Debugging</title><link>https://dabuside.github.io/en/posts/javascript_anti_debug/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/javascript_anti_debug/</guid><pubDate>Thu, 10 Mar 2022 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Background&lt;/h2&gt;
+&lt;p&gt;&lt;code&gt;js&lt;/code&gt; code runs on the client side, and &lt;code&gt;chrome dev tools&lt;/code&gt; provides comprehensive debugging capabilities.&lt;/p&gt;
+&lt;p&gt;Suppose you are building an exam system or a learning platform. The client-side code will inevitably contain plenty of internal implementation logic, such as question delivery, answering, submitting answers, and so on. Developers naturally don&apos;t want third parties inspecting how it works internally.&lt;/p&gt;
+&lt;p&gt;Here are a few &lt;code&gt;js&lt;/code&gt; anti-debugging techniques—such as reporting back to the server when debugging is detected, or clearing the page and halting execution—to raise the bar against reverse engineering.&lt;/p&gt;
 &lt;p&gt;:::tip
-当破解成本大于自身信息价值的时候，那么就满足了计算安全，破解者就少。
+When the cost of cracking exceeds the value of the information itself, computational security is achieved, and fewer attackers will bother.
 :::&lt;/p&gt;
 &lt;h2&gt;Time Diff&lt;/h2&gt;
 &lt;pre&gt;&lt;code&gt;var startTime = performance.now();
@@ -1742,45 +1736,45 @@ function main() {
 
 main()
 &lt;/code&gt;&lt;/pre&gt;
-</content:encoded></item><item><title>从页面元素定位到源码位置</title><link>https://dabuside.github.io/posts/ext_dev_tools/</link><guid isPermaLink="true">https://dabuside.github.io/posts/ext_dev_tools/</guid><description>ext dev tools</description><pubDate>Tue, 22 Jun 2021 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;快乐划水&lt;/h2&gt;
-&lt;p&gt;今天上班划水，看到一个很有意思的文章&lt;a href=&quot;https://juejin.cn/post/6901466406823575560&quot;&gt;我点了页面上的元素，VSCode 乖乖打开了对应的组件？原理揭秘。&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;虽然&lt;code&gt;vue-dev-tools&lt;/code&gt;早就支持这个功能，但是看到这个&lt;code&gt;react&lt;/code&gt;版本的实现的细节，我才知道原理，简单概况一下&lt;/p&gt;
+</content:encoded></item><item><title>Locating Source Code from Page Elements</title><link>https://dabuside.github.io/en/posts/ext_dev_tools/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/ext_dev_tools/</guid><description>Ext dev tools</description><pubDate>Tue, 22 Jun 2021 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Fun While Slacking Off&lt;/h2&gt;
+&lt;p&gt;While slacking off at work today, I came across a very interesting article: &lt;a href=&quot;https://juejin.cn/post/6901466406823575560&quot;&gt;I clicked an element on the page and VSCode dutifully opened the corresponding component? Behind the scenes.&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;Although &lt;code&gt;vue-dev-tools&lt;/code&gt; has supported this feature for a long time, reading about the implementation details of the &lt;code&gt;react&lt;/code&gt; version finally made me understand how it works. Here is a quick summary:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;在编译的过程中，&lt;code&gt;babel&lt;/code&gt; 解析 &lt;code&gt;ast&lt;/code&gt;，遇到 &lt;code&gt;JSXOpeningElement&lt;/code&gt; 这个 &lt;code&gt;node&lt;/code&gt; 的 &lt;code&gt;type&lt;/code&gt; 的时候，注入当前源码行、列、文件到节点信息&lt;code&gt;fiber node&lt;/code&gt;&lt;/li&gt;
-&lt;li&gt;外部通过 &lt;code&gt;chrome插件&lt;/code&gt; 或者 用户代码注入一个事件，用户手动触发点击节点，从用户点击的节点中查找&lt;em&gt;步骤1&lt;/em&gt;中注入的信息，如果找到了，那么往本机发送一个请求&lt;/li&gt;
-&lt;li&gt;本机启动一个服务。用于接受上述&lt;em&gt;步骤2&lt;/em&gt;发来的请求。当接受到请求的时候，监测本机常用的 &lt;code&gt;IDE&lt;/code&gt; 进程是否打开，调用系统命令打开对应 &lt;code&gt;IDE&lt;/code&gt; ，若都没找到则 fallback 记事本打开&lt;/li&gt;
+&lt;li&gt;During compilation, &lt;code&gt;babel&lt;/code&gt; parses the &lt;code&gt;ast&lt;/code&gt;. When it encounters a node whose &lt;code&gt;type&lt;/code&gt; is &lt;code&gt;JSXOpeningElement&lt;/code&gt;, it injects the current source file, line, and column information into the node&apos;s &lt;code&gt;fiber node&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Externally, a &lt;code&gt;chrome extension&lt;/code&gt; or user code injects an event listener. When the user manually triggers a click on a node, it searches the clicked node for the metadata injected in &lt;em&gt;step 1&lt;/em&gt;. If found, it sends a request to localhost.&lt;/li&gt;
+&lt;li&gt;A local server runs to receive requests sent by &lt;em&gt;step 2&lt;/em&gt;. When a request arrives, it checks which common &lt;code&gt;IDE&lt;/code&gt; process is currently open on the machine and runs a system command to open the corresponding &lt;code&gt;IDE&lt;/code&gt;. If none is found, it falls back to opening the file in Notepad.&lt;/li&gt;
 &lt;/ol&gt;
 &lt;p&gt;:::NOTE
-吐槽一下，我测试的时候怎么经常 fallback 到记事本打开，我 IDE 开着呢
+Just a quick gripe: why does it keep falling back to Notepad during my tests even though my IDE is open?
 :::&lt;/p&gt;
-&lt;h2&gt;简单实现&lt;/h2&gt;
-&lt;p&gt;现在项目中用的都是&lt;code&gt;Ext&lt;/code&gt;，老东西是没有 &lt;code&gt;dev-tools&lt;/code&gt; 的，找页面代码也是十分痛苦，我也准备搞一个自己的 &lt;code&gt;ext-dev-tool&lt;/code&gt; 插件&lt;/p&gt;
-&lt;p&gt;整体流程与上述类似&lt;/p&gt;
+&lt;h2&gt;A Simple Implementation&lt;/h2&gt;
+&lt;p&gt;Our current project uses &lt;code&gt;Ext&lt;/code&gt;. That old framework doesn&apos;t have &lt;code&gt;dev-tools&lt;/code&gt;, so tracking down page code is quite painful. I decided to build my own &lt;code&gt;ext-dev-tool&lt;/code&gt; plugin.&lt;/p&gt;
+&lt;p&gt;The overall flow is similar to the one above:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;&lt;code&gt;dev&lt;/code&gt; 场景，在 &lt;code&gt;babel&lt;/code&gt; 编译的过程中，遇到 &lt;code&gt;new&lt;/code&gt; 组件的声明语句的时候、遇到 &lt;code&gt;xtype&lt;/code&gt; 节点声明的时候，注入当前源码行、列、文件到节点信息&lt;/li&gt;
-&lt;li&gt;用户触发 &lt;code&gt;dev-tool&lt;/code&gt; 查询，使用&lt;code&gt;closest()&lt;/code&gt;定位到最近的元素，通过&lt;code&gt;Ext.get(id)&lt;/code&gt;获得组件实例&lt;/li&gt;
-&lt;li&gt;在实例上查找1中注入的源码位置信息，若没有查到，则查询当前节点的父节点，直到父节点是 &lt;code&gt;body&lt;/code&gt; 为止&lt;/li&gt;
-&lt;li&gt;在 &lt;code&gt;webpack devserver&lt;/code&gt; 接受上述3发送来的源码位置信息，调用命令行使用 &lt;code&gt;websotrm&lt;/code&gt; 打开文件&lt;/li&gt;
+&lt;li&gt;In &lt;code&gt;dev&lt;/code&gt; mode, during &lt;code&gt;babel&lt;/code&gt; compilation, when encountering a &lt;code&gt;new&lt;/code&gt; component declaration or an &lt;code&gt;xtype&lt;/code&gt; node declaration, inject the current source line, column, and file path into the node metadata.&lt;/li&gt;
+&lt;li&gt;When the user triggers a &lt;code&gt;dev-tool&lt;/code&gt; lookup, use &lt;code&gt;closest()&lt;/code&gt; to find the nearest element and call &lt;code&gt;Ext.get(id)&lt;/code&gt; to get the component instance.&lt;/li&gt;
+&lt;li&gt;Look up the source location metadata injected in step 1 on the instance. If it isn&apos;t found, walk up to the parent node until reaching &lt;code&gt;body&lt;/code&gt;.&lt;/li&gt;
+&lt;li&gt;Have &lt;code&gt;webpack devserver&lt;/code&gt; receive the source location sent from step 3 and invoke the command line to open the file in &lt;code&gt;WebStorm&lt;/code&gt;.&lt;/li&gt;
 &lt;/ol&gt;
 &lt;blockquote&gt;
 &lt;p&gt;&lt;code&gt;webstorm64.exe [--line &amp;lt;number&amp;gt;] [--column &amp;lt;number&amp;gt;] &amp;lt;path ...&amp;gt;&lt;/code&gt;&lt;/p&gt;
 &lt;/blockquote&gt;
-&lt;p&gt;咱们的组件声明场景大致如下&lt;/p&gt;
+&lt;p&gt;Our component declarations look roughly like this:&lt;/p&gt;
 &lt;p&gt;&lt;img src=&quot;xtype.png&quot; alt=&quot;xtype&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;简单的注入 &lt;code&gt;babel&lt;/code&gt; 插件实现&lt;/p&gt;
+&lt;p&gt;A simple &lt;code&gt;babel&lt;/code&gt; plugin implementation for injection:&lt;/p&gt;
 &lt;p&gt;&lt;img src=&quot;babel.png&quot; alt=&quot;babel&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;至于&lt;code&gt;dev server&lt;/code&gt; 接受请求自动打开 IDE，适配不同 IDE 命令行的文件、loc位置信息传参，直接抄 &lt;a href=&quot;https://github.com/yyx990803/launch-editor&quot;&gt;vite源码实现&lt;/a&gt;，真是方便，感谢yyx&lt;/p&gt;
-&lt;p&gt;实测，最终大概有 70% 的节点可以被注入源码信息，剩下 30% 的节点创造语句太复杂了，就不注入了。。。&lt;/p&gt;
-</content:encoded></item><item><title>自动分析代码改动影响面</title><link>https://dabuside.github.io/posts/dependency_analyze/</link><guid isPermaLink="true">https://dabuside.github.io/posts/dependency_analyze/</guid><description>dependency analyze</description><pubDate>Sat, 15 May 2021 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;前言&lt;/h2&gt;
-&lt;p&gt;大项目规矩实在太多了，修 &lt;code&gt;bug&lt;/code&gt; 需要详细描述问题根因，如何解决，测试步骤，影响范围，是否自测。经常上库几行代码，上库描述信息要写&lt;strong&gt;半小时&lt;/strong&gt;。&lt;/p&gt;
-&lt;p&gt;其中，前端对于其他页面的影响是这样规定的。&lt;/p&gt;
+&lt;p&gt;As for having the &lt;code&gt;dev server&lt;/code&gt; accept requests, automatically open the IDE, and adapt the CLI arguments for passing files and &lt;code&gt;loc&lt;/code&gt; positions across different IDEs, I copied it straight from &lt;a href=&quot;https://github.com/yyx990803/launch-editor&quot;&gt;Vite&apos;s source implementation&lt;/a&gt;. Super convenient—thanks yyx!&lt;/p&gt;
+&lt;p&gt;In practice, roughly 70% of nodes can have source location info injected. The remaining 30% are created with statements too complex to bother injecting...&lt;/p&gt;
+</content:encoded></item><item><title>Automatically Analyzing the Impact Scope of Code Changes</title><link>https://dabuside.github.io/en/posts/dependency_analyze/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/dependency_analyze/</guid><description>dependency analyze</description><pubDate>Sat, 15 May 2021 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Introduction&lt;/h2&gt;
+&lt;p&gt;Large projects have far too many rules. Fixing a &lt;code&gt;bug&lt;/code&gt; requires writing up the root cause, the fix, test steps, impact scope, and whether you self-tested. Often a commit changes just a few lines of code, yet writing the commit description takes &lt;strong&gt;half an hour&lt;/strong&gt;.&lt;/p&gt;
+&lt;p&gt;For frontend changes, the rules for impact on other pages are defined like this:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;如果修改了&lt;code&gt;common_components&lt;/code&gt;中的全局组件，则需要对&lt;strong&gt;所有引用到组件的页面&lt;/strong&gt;进行测试，并列出所有影响到的页面给到测试&lt;/li&gt;
-&lt;li&gt;如果仅修改了某个页面的内容，则需测试对应页面&lt;/li&gt;
+&lt;li&gt;If you modify a global component in &lt;code&gt;common_components&lt;/code&gt;, you must test &lt;strong&gt;every page that references that component&lt;/strong&gt; and list all affected pages for QA.&lt;/li&gt;
+&lt;li&gt;If you only modify content within a single page, you only need to test that page.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;项目的目录结构大致如下&lt;/p&gt;
+&lt;p&gt;The project directory structure looks roughly like this:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;src/
 ├── common_components/
 │   ├── global_component1.js
@@ -1795,17 +1789,17 @@ main()
         ├── local_component3.js
         └── local_component4.js
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;问题&lt;/h2&gt;
+&lt;h2&gt;Problems&lt;/h2&gt;
 &lt;ul&gt;
-&lt;li&gt;如果一些全局组件的被引用页面比较多，人工查询会非常耗时，而且容易漏&lt;/li&gt;
-&lt;li&gt;随着页面的上线/下线，有些全局组件，实际上只有1处引用，没有全局组件的含义了。那么开发人员和审核人员不用费时费力找引用关系了&lt;/li&gt;
-&lt;li&gt;有些开发不守规矩，本地组件也存在全局组件类似的功能，比如 &lt;code&gt;page1&lt;/code&gt; 页面下使用了 &lt;code&gt;page2&lt;/code&gt; 目录中的 &lt;code&gt;local_component&lt;/code&gt; 组件&lt;/li&gt;
+&lt;li&gt;When a global component is referenced by many pages, looking them up manually is time-consuming and easy to miss something.&lt;/li&gt;
+&lt;li&gt;As pages are launched and retired, some global components end up with only 1 reference left and are no longer truly global. Developers and reviewers shouldn&apos;t have to waste time tracking down references for them.&lt;/li&gt;
+&lt;li&gt;Some developers bend the rules and use local components across pages—for example, &lt;code&gt;page1&lt;/code&gt; importing a &lt;code&gt;local_component&lt;/code&gt; from inside &lt;code&gt;page2&lt;/code&gt;&apos;s directory.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;h2&gt;思考&lt;/h2&gt;
-&lt;p&gt;由于代码比较统一，都是用 &lt;code&gt;CommonJS&lt;/code&gt; 处理的模块引用关系，想写一个工具处理这些引用分析，自动输出修改测试建议&lt;/p&gt;
-&lt;p&gt;经过一番搜索，了解到有一个叫&lt;a href=&quot;https://github.com/pahen/madge&quot;&gt;madge&lt;/a&gt;的工具，可以自动分析 &lt;code&gt;CJS&lt;/code&gt; 和 &lt;code&gt;ESM&lt;/code&gt; 的文件引用关系&lt;/p&gt;
-&lt;p&gt;&lt;img src=&quot;./madge.png&quot; alt=&quot;image&quot; /&gt;&lt;/p&gt;
-&lt;p&gt;直接进行 &lt;code&gt;API&lt;/code&gt; 调用的话，可以得到一个一维数组的文件直接引用关系&lt;/p&gt;
+&lt;h2&gt;Approach&lt;/h2&gt;
+&lt;p&gt;Because the codebase is fairly consistent and uses &lt;code&gt;CommonJS&lt;/code&gt; for module imports, I wanted to write a tool to analyze these reference relationships and automatically output testing recommendations for code changes.&lt;/p&gt;
+&lt;p&gt;After some searching, I found a tool called &lt;a href=&quot;https://github.com/pahen/madge&quot;&gt;madge&lt;/a&gt; that automatically analyzes file dependency graphs for both &lt;code&gt;CJS&lt;/code&gt; and &lt;code&gt;ESM&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;&lt;img src=&quot;./madge.png&quot; alt=&quot;Dependency graph visualization generated by madge&quot; /&gt;&lt;/p&gt;
+&lt;p&gt;Calling its &lt;code&gt;API&lt;/code&gt; directly returns a flat map of each file&apos;s direct dependencies:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;{
   &quot;src/pages/page1/index.js&quot;: [
     &quot;src/pages/page1/local_component1.js&quot;,
@@ -1819,41 +1813,41 @@ main()
 }
 
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;我们吧这里的样式文件（css，less）去掉，再把这个一维数组组装成引用链，深度1的节点为直接引用，深度2的节点以下的链则为间接引用&lt;/p&gt;
-&lt;p&gt;这样，从一个或多个改动的文件，可以定位到最终影响的某个路由页面。&lt;/p&gt;
-&lt;p&gt;那么，根据项目的路由表，做出引用链终点数组，如果引用链索引到上述的某个路由文件，则输出对应的路由名称&lt;/p&gt;
-&lt;p&gt;则每个改动文件可以对应到如下三种情况&lt;/p&gt;
+&lt;p&gt;We strip out style files (&lt;code&gt;css&lt;/code&gt;, &lt;code&gt;less&lt;/code&gt;) and assemble this map into reference chains. Depth-1 nodes represent direct references, while nodes at depth 2 and beyond represent indirect references.&lt;/p&gt;
+&lt;p&gt;This lets us trace from one or more modified files to the route pages ultimately affected.&lt;/p&gt;
+&lt;p&gt;Using the project&apos;s route table as the list of terminal nodes, whenever a reference chain resolves to one of those route files, we output the corresponding route name.&lt;/p&gt;
+&lt;p&gt;Each modified file then falls into one of three cases:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;找到找到一个或多个最终路由目录&lt;/li&gt;
-&lt;li&gt;没有文件引用该文件，或者该文件最终没有被路由引用可能是这个文件是项目的冗余文件，或者路由入口被暂时注释导致&lt;/li&gt;
-&lt;li&gt;出现循环引用，中止递归待排查&lt;/li&gt;
+&lt;li&gt;One or more terminal route directories are found.&lt;/li&gt;
+&lt;li&gt;No file references it, or no route ultimately references it—meaning it may be an unused/redundant file, or its route entry was temporarily commented out.&lt;/li&gt;
+&lt;li&gt;A circular dependency is encountered; recursion stops so it can be investigated.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;优点：&lt;/p&gt;
+&lt;p&gt;Pros:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;在流水线上做改动，不影响原来任何功能。&lt;/li&gt;
-&lt;li&gt;自动化部分功能。由以前的提交人自行描述改动分析改为自动化分析改动影响面。节省了人员时间。&lt;/li&gt;
-&lt;li&gt;不限制代码语言、代码仓。如需在其他产品线引入功能。仅需修改输出路由表函数即可。&lt;/li&gt;
+&lt;li&gt;Runs in the CI pipeline without affecting any existing functionality.&lt;/li&gt;
+&lt;li&gt;Automates part of the workflow, replacing manual change-impact writeups by commit authors with automated analysis and saving team time.&lt;/li&gt;
+&lt;li&gt;Language- and repository-agnostic. Adopting it in another product line only requires updating the function that outputs the route table.&lt;/li&gt;
 &lt;/ol&gt;
-&lt;p&gt;缺点：&lt;/p&gt;
+&lt;p&gt;Cons:&lt;/p&gt;
 &lt;ol&gt;
-&lt;li&gt;自动化程度不足。只有部分自动化。输出的是程序分析的改动影响路由。具体如何影响，还是需要人工判断。&lt;/li&gt;
-&lt;li&gt;存在无法检测到的场景。如&lt;code&gt;EXT&lt;/code&gt;，&lt;code&gt;windows&lt;/code&gt;等全局变量的使用。那么无法确定影响面。&lt;/li&gt;
-&lt;li&gt;存在无法检测到的场景，如动态引用，&lt;code&gt;require(var)&lt;/code&gt;, &lt;code&gt;require.context()&lt;/code&gt;。那么无法识别到当前文件的完整引用关系数据。&lt;/li&gt;
-&lt;li&gt;粒度粗。思考能否以函数、变量为维度去分析改动影响面。插桩？istanbul？&lt;/li&gt;
+&lt;li&gt;Automation is still limited. It only automates part of the process—the tool outputs the routes analyzed as potentially affected, and a human still needs to judge the exact impact.&lt;/li&gt;
+&lt;li&gt;Some cases cannot be detected, such as global variables like &lt;code&gt;EXT&lt;/code&gt; or &lt;code&gt;window&lt;/code&gt;, so impact scope cannot be determined for them.&lt;/li&gt;
+&lt;li&gt;Dynamic imports such as &lt;code&gt;require(var)&lt;/code&gt; and &lt;code&gt;require.context()&lt;/code&gt; cannot be detected, leaving incomplete dependency data for those files.&lt;/li&gt;
+&lt;li&gt;Coarse granularity. Worth exploring whether impact analysis can be performed at the function or variable level—perhaps via instrumentation with Istanbul?&lt;/li&gt;
 &lt;/ol&gt;
-</content:encoded></item><item><title>Babel 编译的 loose 模式简述</title><link>https://dabuside.github.io/posts/babel_loose_mode/</link><guid isPermaLink="true">https://dabuside.github.io/posts/babel_loose_mode/</guid><description>babel loose mode</description><pubDate>Wed, 20 Jan 2021 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;前言&lt;/h2&gt;
-&lt;p&gt;我们都知道，&lt;code&gt;babel&lt;/code&gt; 可以将 &lt;code&gt;es6&lt;/code&gt; 的代码转换为 &lt;code&gt;es5&lt;/code&gt; 的代码。其中&lt;code&gt;presets&lt;/code&gt; 有两种模式可以选择。&lt;/p&gt;
+</content:encoded></item><item><title>A Brief Overview of Babel&apos;s Loose Mode</title><link>https://dabuside.github.io/en/posts/babel_loose_mode/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/babel_loose_mode/</guid><description>babel loose mode</description><pubDate>Wed, 20 Jan 2021 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Introduction&lt;/h2&gt;
+&lt;p&gt;We all know that &lt;code&gt;babel&lt;/code&gt; can transpile &lt;code&gt;es6&lt;/code&gt; code into &lt;code&gt;es5&lt;/code&gt; code. Its &lt;code&gt;presets&lt;/code&gt; offer two modes to choose from:&lt;/p&gt;
 &lt;ul&gt;
-&lt;li&gt;将代码转换为最接近 &lt;code&gt;es6&lt;/code&gt; 规范的正常模式 &lt;code&gt;loose: false&lt;/code&gt;，他能保证转换前后的语义是 99% 一致的&lt;/li&gt;
-&lt;li&gt;将代码转换为更简单的 &lt;code&gt;es5&lt;/code&gt; 模式 &lt;code&gt;loose: true&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;Normal mode (&lt;code&gt;loose: false&lt;/code&gt;), which compiles code as closely as possible to the &lt;code&gt;es6&lt;/code&gt; specification and preserves 99% semantic fidelity before and after transformation.&lt;/li&gt;
+&lt;li&gt;Loose mode (&lt;code&gt;loose: true&lt;/code&gt;), which compiles code into simpler &lt;code&gt;es5&lt;/code&gt; output.&lt;/li&gt;
 &lt;/ul&gt;
-&lt;p&gt;我们项目用的是 &lt;code&gt;loose: true&lt;/code&gt;&lt;/p&gt;
-&lt;p&gt;我们举一个具体的例子&lt;/p&gt;
-&lt;h2&gt;ES6 原生模式&lt;/h2&gt;
-&lt;p&gt;下面 &lt;code&gt;es6&lt;/code&gt; 的 &lt;code&gt;class&lt;/code&gt; 语法&lt;/p&gt;
+&lt;p&gt;Our project uses &lt;code&gt;loose: true&lt;/code&gt;.&lt;/p&gt;
+&lt;p&gt;Let&apos;s walk through a concrete example.&lt;/p&gt;
+&lt;h2&gt;Native ES6&lt;/h2&gt;
+&lt;p&gt;Here is the &lt;code&gt;es6&lt;/code&gt; &lt;code&gt;class&lt;/code&gt; syntax:&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;运行结果为控制台输出&lt;code&gt;x,y&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;Output in the console: &lt;code&gt;x,y&lt;/code&gt;&lt;/p&gt;
 &lt;/blockquote&gt;
 &lt;pre&gt;&lt;code&gt;class Point {
     constructor(x, y) {
@@ -1866,13 +1860,13 @@ main()
 }
 const point = new Point(1,2);
 
-//es6规范规定，class上面的方法是不可枚举的
+// The ES6 specification stipulates that methods on a class are non-enumerable
 for( let i in point ) { console.log(i) } //x,y
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;宽松模式&lt;/h2&gt;
-&lt;p&gt;如果宽松模式 &lt;code&gt;loose:true&lt;/code&gt; 模式转换的代码&lt;/p&gt;
+&lt;h2&gt;Loose Mode&lt;/h2&gt;
+&lt;p&gt;When transpiled with loose mode (&lt;code&gt;loose: true&lt;/code&gt;):&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;运行结果为控制台输出&lt;code&gt;x,y,toString&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;Output in the console: &lt;code&gt;x,y,toString&lt;/code&gt;&lt;/p&gt;
 &lt;/blockquote&gt;
 &lt;pre&gt;&lt;code&gt;var Point = /*#__PURE__*/function () {
   &quot;use strict&quot;;
@@ -1893,10 +1887,10 @@ for (var i in point) {
   console.log(i);
 }
 &lt;/code&gt;&lt;/pre&gt;
-&lt;h2&gt;严格模式&lt;/h2&gt;
-&lt;p&gt;如果是严格模式 &lt;code&gt;loose:false&lt;/code&gt;&lt;/p&gt;
+&lt;h2&gt;Strict Mode&lt;/h2&gt;
+&lt;p&gt;When transpiled with normal/strict mode (&lt;code&gt;loose: false&lt;/code&gt;):&lt;/p&gt;
 &lt;blockquote&gt;
-&lt;p&gt;运行结果为控制台输出&lt;code&gt;x,y&lt;/code&gt;&lt;/p&gt;
+&lt;p&gt;Output in the console: &lt;code&gt;x,y&lt;/code&gt;&lt;/p&gt;
 &lt;/blockquote&gt;
 &lt;pre&gt;&lt;code&gt;function _typeof(o) { &quot;@babel/helpers - typeof&quot;; return _typeof = &quot;function&quot; == typeof Symbol &amp;amp;&amp;amp; &quot;symbol&quot; == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o &amp;amp;&amp;amp; &quot;function&quot; == typeof Symbol &amp;amp;&amp;amp; o.constructor === Symbol &amp;amp;&amp;amp; o !== Symbol.prototype ? &quot;symbol&quot; : typeof o; }, _typeof(o); }
 require(&quot;core-js/modules/es.symbol.js&quot;);
@@ -1937,17 +1931,17 @@ for (var i in point) {
 }
 &lt;/code&gt;&lt;/pre&gt;
 &lt;p&gt;&lt;a href=&quot;https://babeljs.io/repl#?browsers=ie%2011&amp;amp;build=&amp;amp;builtIns=usage&amp;amp;corejs=3.21&amp;amp;spec=false&amp;amp;loose=false&amp;amp;code_lz=MYGwhgzhAEAKD2BLAdgF2gbwFDV9Y8yEqATgK7CrwkAUAHgDTQCeAlJjnl6gBaIQA6OtAC80OgG5OXXL34DmollK4BfadCoBlUigDmNdthl4SAU1RkSyaAAMaAEgxzBdVUycuFq1rZV51dQIidAAHJDQlZDMAdzgI1BoARgYAJlYpLAAzahpoEAtoRCKbcJR0I3xCCHgCgRB4A0R2VWggA&amp;amp;debug=false&amp;amp;forceAllTransforms=false&amp;amp;modules=false&amp;amp;shippedProposals=false&amp;amp;evaluate=false&amp;amp;fileSize=false&amp;amp;timeTravel=false&amp;amp;sourceType=script&amp;amp;lineWrap=false&amp;amp;presets=env%2Cstage-3&amp;amp;prettier=false&amp;amp;targets=&amp;amp;version=7.24.10&amp;amp;externalPlugins=%40babel%2Fplugin-transform-parameters%407.23.3&amp;amp;assumptions=%7B%7D&quot;&gt;repl-link&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;我们可以观察到，宽松模式产生了比较简单的 &lt;code&gt;es5&lt;/code&gt; 代码，但是和规范定义有些差别。正常模式则会将这些方法定义翻译为 &lt;code&gt;Object.defineProperty&lt;/code&gt; ，并设置成不可枚举，和直接运行 &lt;code&gt;es6&lt;/code&gt; 代码得到相同的结果。&lt;/p&gt;
-&lt;h2&gt;总结&lt;/h2&gt;
+&lt;p&gt;As we can see, loose mode produces simpler &lt;code&gt;es5&lt;/code&gt; code, though with subtle differences from the specification. Normal mode translates those method definitions into &lt;code&gt;Object.defineProperty&lt;/code&gt; calls and marks them non-enumerable, producing the exact same result as running the &lt;code&gt;es6&lt;/code&gt; code directly.&lt;/p&gt;
+&lt;h2&gt;Summary&lt;/h2&gt;
 &lt;ul&gt;
-&lt;li&gt;&lt;code&gt;loose&lt;/code&gt; 模式可以产生更简单的代码，类似手写 &lt;code&gt;es6&lt;/code&gt; ，运行效率更高。如果后续使用 &lt;code&gt;es6&lt;/code&gt; 原生模式运行项目，可能会有意想不到的&lt;strong&gt;bug&lt;/strong&gt;&lt;/li&gt;
-&lt;li&gt;正常模式使用复杂的 &lt;code&gt;es5&lt;/code&gt; 代码去模拟 &lt;code&gt;es6&lt;/code&gt; 的规范，运行效率稍稍下降，但如果后续使用 &lt;code&gt;es6&lt;/code&gt; 原生模式运行项目，行为基本上是一致的。&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;loose&lt;/code&gt; mode produces simpler code—similar to hand-written &lt;code&gt;es6&lt;/code&gt;—with higher runtime efficiency. However, if the project later switches to native &lt;code&gt;es6&lt;/code&gt;, unexpected &lt;strong&gt;bugs&lt;/strong&gt; may appear.&lt;/li&gt;
+&lt;li&gt;Normal mode uses more complex &lt;code&gt;es5&lt;/code&gt; code to emulate the &lt;code&gt;es6&lt;/code&gt; specification, with slightly lower runtime efficiency, but behavior remains largely consistent if the project later runs as native &lt;code&gt;es6&lt;/code&gt;.&lt;/li&gt;
 &lt;/ul&gt;
-</content:encoded></item><item><title>在 Ext 中使用 JSX</title><link>https://dabuside.github.io/posts/jsx_in_ext_docs/</link><guid isPermaLink="true">https://dabuside.github.io/posts/jsx_in_ext_docs/</guid><description>ext in jsx</description><pubDate>Thu, 30 Apr 2020 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;前言&lt;/h2&gt;
-&lt;p&gt;Ext 这个框架真的不好用。。。&lt;/p&gt;
-&lt;p&gt;平常就是用一大串 &lt;code&gt;json&lt;/code&gt; 去渲染一个表单，&lt;code&gt;json&lt;/code&gt; 这个格式对人实在不友好，只要内容一多，马上眼花缭乱&lt;/p&gt;
-&lt;p&gt;比如一个简单的 &lt;code&gt;radiogroup&lt;/code&gt; 的声明 &lt;code&gt;json&lt;/code&gt; 如下。眼睛都要看花了&lt;/p&gt;
+</content:encoded></item><item><title>Using JSX in Ext</title><link>https://dabuside.github.io/en/posts/jsx_in_ext_docs/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/jsx_in_ext_docs/</guid><description>Using JSX in Ext</description><pubDate>Thu, 30 Apr 2020 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Preface&lt;/h2&gt;
+&lt;p&gt;The Ext framework is really unpleasant to use...&lt;/p&gt;
+&lt;p&gt;Normally you render a form with a huge block of &lt;code&gt;json&lt;/code&gt;. As a format, &lt;code&gt;json&lt;/code&gt; is terrible for humans—as soon as there&apos;s a bit more content, it makes your eyes spin.&lt;/p&gt;
+&lt;p&gt;For example, here is the &lt;code&gt;json&lt;/code&gt; declaration for a simple &lt;code&gt;radiogroup&lt;/code&gt;. It&apos;s already dizzying to read:&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;form.items = [{
   xtype: &quot;RadioGroup&quot;,
   itemId: &quot;ext-jsx&quot;,
@@ -1980,8 +1974,8 @@ for (var i in point) {
   ext_in_jsx: &apos;awesome&apos;
 })];
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;上一份工作用的是 &lt;code&gt;react&lt;/code&gt;，我还是觉得类 &lt;code&gt;html&lt;/code&gt; 的语言同来描述页面最适合不过了&lt;/p&gt;
-&lt;p&gt;如果上述的 &lt;code&gt;json&lt;/code&gt; 用 &lt;code&gt;jsx&lt;/code&gt; 语法来描述的话，只需要 14 行，瞬间少了一半多有没有&lt;/p&gt;
+&lt;p&gt;At my previous job I used &lt;code&gt;react&lt;/code&gt;, and I still think an &lt;code&gt;html&lt;/code&gt;-like syntax is by far the best way to describe a page.&lt;/p&gt;
+&lt;p&gt;If we write the same &lt;code&gt;json&lt;/code&gt; above using &lt;code&gt;jsx&lt;/code&gt; syntax, it only takes 14 lines—more than half as short!&lt;/p&gt;
 &lt;pre&gt;&lt;code&gt;form.items =
 &amp;lt;&amp;gt;
   &amp;lt;RadioGroup itemId=&quot;ext-jsx&quot; vmodel={long_varable_name} name={_(&apos;nice boat&apos;)}&amp;gt;
@@ -1997,21 +1991,21 @@ for (var i in point) {
   {new Grid({ext_in_jsx: &apos;awesome&apos;})}
 &amp;lt;/&amp;gt;
 &lt;/code&gt;&lt;/pre&gt;
-&lt;p&gt;自己写了一个 &lt;code&gt;babel&lt;/code&gt; 插件，可以将 &lt;code&gt;jsx&lt;/code&gt; 语法编译成类似 &lt;code&gt;Ext&lt;/code&gt; 中的表单渲染 &lt;code&gt;json&lt;/code&gt; 对象&lt;/p&gt;
-&lt;h2&gt;效果&lt;/h2&gt;
-&lt;p&gt;&lt;img src=&quot;preview.png&quot; alt=&quot;preview&quot; /&gt;&lt;/p&gt;
-&lt;h2&gt;在线玩一下&lt;/h2&gt;
+&lt;p&gt;So I wrote a &lt;code&gt;babel&lt;/code&gt; plugin that compiles &lt;code&gt;jsx&lt;/code&gt; syntax into the &lt;code&gt;json&lt;/code&gt; object format used for rendering forms in &lt;code&gt;Ext&lt;/code&gt;.&lt;/p&gt;
+&lt;h2&gt;Preview&lt;/h2&gt;
+&lt;p&gt;&lt;img src=&quot;preview.en.png&quot; alt=&quot;preview&quot; /&gt;&lt;/p&gt;
+&lt;h2&gt;Try It Online&lt;/h2&gt;
 &lt;p&gt;&lt;a href=&quot;https://dabuside.github.io/jsx_in_ext/&quot;&gt;https://dabuside.github.io/jsx_in_ext/&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;::github{repo=&quot;dabuside/jsx_in_ext&quot;}&lt;/p&gt;
-</content:encoded></item><item><title>纯浏览器完成手写数字识别</title><link>https://dabuside.github.io/posts/mnist_broswer_docs/</link><guid isPermaLink="true">https://dabuside.github.io/posts/mnist_broswer_docs/</guid><description>mnist-broswer-pure</description><pubDate>Thu, 30 Nov 2017 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
-&lt;h2&gt;前言&lt;/h2&gt;
-&lt;p&gt;组里要求全员学习AI&lt;/p&gt;
-&lt;p&gt;学了一点 &lt;a href=&quot;https://cs231n.stanford.edu/index.html&quot;&gt;Computer Vision&lt;/a&gt; 和 &lt;a href=&quot;https://www.tensorflow.org/js&quot;&gt;TensorFlow&lt;/a&gt;&lt;/p&gt;
-&lt;p&gt;秉着试一试的精神，用了&lt;code&gt;tfjs&lt;/code&gt;做了一个纯浏览器版本的手写数字识别&lt;/p&gt;
-&lt;p&gt;训练部分与预测部分均在浏览器端完成&lt;/p&gt;
-&lt;h2&gt;效果&lt;/h2&gt;
+</content:encoded></item><item><title>Handwritten Digit Recognition Purely in the Browser</title><link>https://dabuside.github.io/en/posts/mnist_broswer_docs/</link><guid isPermaLink="true">https://dabuside.github.io/en/posts/mnist_broswer_docs/</guid><description>Pure browser-based MNIST handwritten digit recognition</description><pubDate>Thu, 30 Nov 2017 00:00:00 GMT</pubDate><content:encoded>&lt;h2&gt;Contents&lt;/h2&gt;
+&lt;h2&gt;Preface&lt;/h2&gt;
+&lt;p&gt;Our team asked everyone to learn AI.&lt;/p&gt;
+&lt;p&gt;I learned a bit of &lt;a href=&quot;https://cs231n.stanford.edu/index.html&quot;&gt;Computer Vision&lt;/a&gt; and &lt;a href=&quot;https://www.tensorflow.org/js&quot;&gt;TensorFlow&lt;/a&gt;.&lt;/p&gt;
+&lt;p&gt;In the spirit of trying it out, I used &lt;code&gt;tfjs&lt;/code&gt; to build a handwritten digit recognizer that runs purely in the browser.&lt;/p&gt;
+&lt;p&gt;Both training and prediction are performed entirely on the client side.&lt;/p&gt;
+&lt;h2&gt;Preview&lt;/h2&gt;
 &lt;p&gt;&lt;img src=&quot;preview.gif&quot; alt=&quot;preview&quot; /&gt;&lt;/p&gt;
-&lt;h2&gt;在线玩一下&lt;/h2&gt;
+&lt;h2&gt;Try It Online&lt;/h2&gt;
 &lt;p&gt;&lt;a href=&quot;https://dabuside.github.io/mnist-browser/&quot;&gt;https://dabuside.github.io/mnist-browser/&lt;/a&gt;&lt;/p&gt;
 &lt;p&gt;::github{repo=&quot;dabuside/mnist-browser&quot;}&lt;/p&gt;
 </content:encoded></item></channel></rss>

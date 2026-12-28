@@ -1,0 +1,29 @@
+---
+import ArchivePanel from '@components/ArchivePanel.astro'
+import { UNCATEGORIZED } from '@constants/constants'
+import I18nKey from '@i18n/i18nKey'
+import { SUPPORTED_LOCALES, i18n, type Locale } from '@i18n/translation'
+import MainGridLayout from '@layouts/MainGridLayout.astro'
+import { getCategoryList } from '@utils/content-utils'
+
+export async function getStaticPaths() {
+  const paths = await Promise.all(
+    SUPPORTED_LOCALES.map(async lang => {
+      const categories = await getCategoryList(lang)
+      return categories
+        .filter(category => category.key !== UNCATEGORIZED)
+        .map(category => ({
+          params: { lang, category: category.key },
+        }))
+    }),
+  )
+  return paths.flat()
+}
+
+const lang = Astro.params.lang as Locale
+const category = Astro.params.category as string
+---
+
+<MainGridLayout lang={lang} title={i18n(I18nKey.archive, lang)} description={i18n(I18nKey.archive, lang)}>
+    <ArchivePanel lang={lang} categories={[category]}></ArchivePanel>
+</MainGridLayout>

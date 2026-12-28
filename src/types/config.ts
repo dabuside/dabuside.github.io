@@ -2,9 +2,6 @@ import type { LIGHT_MODE, DARK_MODE, AUTO_MODE } from "@constants/constants"
 
 export type SiteConfig = {
   title: string
-  subtitle: string
-
-  lang: string
 
   themeColor: {
     hue: number
@@ -49,7 +46,6 @@ export type NavBarConfig = {
 export type ProfileConfig = {
   avatar?: string
   name: string
-  bio?: string
   links: {
     name: string
     url: string

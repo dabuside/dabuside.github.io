@@ -1,11 +1,19 @@
 ---
-import { Icon } from 'astro-icon/components';
+import I18nKey from '@i18n/i18nKey'
+import { DEFAULT_LOCALE, i18n, type Locale } from '@i18n/translation'
+import { Icon } from 'astro-icon/components'
+
+interface Props {
+  lang?: Locale
+}
+
+const { lang = DEFAULT_LOCALE } = Astro.props
 ---
 
 <!-- There can't be a filter on parent element, or it will break `fixed` -->
 <div class="back-to-top-wrapper hidden lg:block">
     <div id="back-to-top-btn" class="back-to-top-btn hide flex items-center rounded-2xl overflow-hidden transition" onclick="backToTop()">
-        <button aria-label="Back to Top" class="btn-card h-[3.75rem] w-[3.75rem]">
+        <button aria-label={i18n(I18nKey.backToTop, lang)} class="btn-card h-[3.75rem] w-[3.75rem]">
             <Icon name="material-symbols:keyboard-arrow-up-rounded" class="mx-auto"></Icon>
         </button>
     </div>

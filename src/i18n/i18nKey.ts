@@ -32,6 +32,34 @@ enum I18nKey {
   author = 'author',
   publishedAt = 'publishedAt',
   license = 'license',
+
+  siteSubtitle = 'siteSubtitle',
+  profileBio = 'profileBio',
+  footerRights = 'footerRights',
+  poweredBy = 'poweredBy',
+  poweredBySuffix = 'poweredBySuffix',
+
+  language = 'language',
+  switchLanguage = 'switchLanguage',
+
+  bannerAlt = 'bannerAlt',
+  visitImageSource = 'visitImageSource',
+  avatarAlt = 'avatarAlt',
+  coverAlt = 'coverAlt',
+  goToAbout = 'goToAbout',
+  displaySettings = 'displaySettings',
+  menu = 'menu',
+  prevPage = 'prevPage',
+  nextPage = 'nextPage',
+  page = 'page',
+  searchPanel = 'searchPanel',
+  resetToDefault = 'resetToDefault',
+  lightDarkMode = 'lightDarkMode',
+  backToTop = 'backToTop',
+  viewPostsInCategory = 'viewPostsInCategory',
+  viewPostsWithTag = 'viewPostsWithTag',
+  notFound = 'notFound',
+  redirecting = 'redirecting',
 }
 
 export default I18nKey

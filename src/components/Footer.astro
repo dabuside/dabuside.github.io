@@ -1,13 +1,20 @@
 ---
+import I18nKey from '@i18n/i18nKey'
+import { DEFAULT_LOCALE, i18n, type Locale } from '@i18n/translation'
+import { profileConfig } from '../config'
 
-import {profileConfig} from "../config";
+interface Props {
+  lang?: Locale
+}
 
+const { lang = DEFAULT_LOCALE } = Astro.props
+const poweredBySuffix = i18n(I18nKey.poweredBySuffix, lang)
 ---
 
 <div class="card-base max-w-[var(--page-width)] min-h-[4.5rem] rounded-b-none mx-auto flex items-center px-6">
     <div class="transition text-50 text-sm">
-        © 2024 {profileConfig.name}. All Rights Reserved.
+        © 2024 {profileConfig.name}. {i18n(I18nKey.footerRights, lang)}
         <br>
-        Powered by <a class="link text-[var(--primary)] font-medium" target="_blank" href="https://github.com/saicaca/fuwari">Fuwari</a>
+        {i18n(I18nKey.poweredBy, lang)} <a class="link text-[var(--primary)] font-medium" target="_blank" href="https://github.com/saicaca/fuwari">Fuwari</a>{poweredBySuffix ? ` ${poweredBySuffix}` : ''}
     </div>
 </div>

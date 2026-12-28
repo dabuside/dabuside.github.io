@@ -16,6 +16,7 @@ import remarkMath from 'remark-math'
 import remarkToc from 'remark-toc'
 import { AdmonitionComponent } from './src/plugins/rehype-component-admonition.mjs'
 import { GithubCardComponent } from './src/plugins/rehype-component-github-card.mjs'
+import { rehypeTranslatedImage } from './src/plugins/rehype-translated-image.mjs'
 import { parseDirectiveNode } from './src/plugins/remark-directive-rehype.js'
 import { remarkReadingTime } from './src/plugins/remark-reading-time.mjs'
 
@@ -58,7 +59,16 @@ export default defineConfig({
       Image: false,
     }),
     svelte(),
-    sitemap(),
+    sitemap({
+      filter: page => /\/(en|zh)\//.test(new URL(page).pathname),
+      i18n: {
+        defaultLocale: 'en',
+        locales: {
+          en: 'en',
+          zh: 'zh-CN',
+        },
+      },
+    }),
   ],
   markdown: {
     remarkPlugins: [
@@ -67,11 +77,12 @@ export default defineConfig({
       remarkGithubAdmonitionsToDirectives,
       remarkDirective,
       parseDirectiveNode,
-      [remarkToc, { maxDepth: 4 }],
+      [remarkToc, { maxDepth: 4, heading: '(table[ -]of[ -])?contents?|toc|目录' }],
     ],
     rehypePlugins: [
       rehypeKatex,
       rehypeSlug,
+      rehypeTranslatedImage,
       [
         rehypeComponents,
         {

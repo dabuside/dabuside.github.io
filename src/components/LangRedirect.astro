@@ -1,0 +1,106 @@
+---
+import { url } from '@utils/url-utils'
+
+interface Props {
+  path?: string
+}
+
+const rawPath = Astro.props.path || '/'
+const normalizedPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`
+const enUrl = url(`/en${normalizedPath}`)
+const zhUrl = url(`/zh${normalizedPath}`)
+const canonicalUrl = Astro.site ? new URL(enUrl, Astro.site).toString() : enUrl
+const baseUrl = import.meta.env.BASE_URL
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={canonicalUrl} />
+    <title>Redirecting…</title>
+    <script is:inline define:vars={{ path: normalizedPath, baseUrl }}>
+      ;(() => {
+        let lang = 'en'
+        try {
+          const stored = localStorage.getItem('lang')
+          if (stored === 'en' || stored === 'zh') {
+            lang = stored
+          } else {
+            const langs =
+              navigator.languages && navigator.languages.length
+                ? navigator.languages
+                : navigator.language
+                  ? [navigator.language]
+                  : []
+            if (
+              langs.some(
+                (l) => typeof l === 'string' && l.toLowerCase().startsWith('zh'),
+              )
+            ) {
+              lang = 'zh'
+            }
+          }
+        } catch (_e) {
+          lang = 'en'
+        }
+        const base = (baseUrl || '/').replace(/\/$/, '')
+        const target =
+          base + '/' + lang + path + window.location.search + window.location.hash
+        window.location.replace(target)
+      })()
+    </script>
+    <noscript>
+      <meta http-equiv="refresh" content={`0;url=${enUrl}`} />
+    </noscript>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        display: flex;
+        min-height: 100vh;
+        margin: 0;
+        align-items: center;
+        justify-content: center;
+        background: #f3f4f6;
+        color: #1f2937;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #16171d;
+          color: #e5e7eb;
+        }
+        a {
+          color: #93c5fd;
+        }
+      }
+      main {
+        text-align: center;
+        padding: 2rem;
+      }
+      .links {
+        margin-top: 1rem;
+        display: flex;
+        gap: 1.5rem;
+        justify-content: center;
+      }
+      a {
+        color: #2563eb;
+        text-decoration: none;
+        font-weight: 500;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p>Redirecting… / 正在跳转…</p>
+      <div class="links">
+        <a href={enUrl}>English</a>
+        <a href={zhUrl}>中文</a>
+      </div>
+    </main>
+  </body>
+</html>

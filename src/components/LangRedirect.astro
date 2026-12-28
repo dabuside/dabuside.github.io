@@ -54,8 +54,8 @@ const baseUrl = import.meta.env.BASE_URL
     <noscript>
       <meta http-equiv="refresh" content={`0;url=${enUrl}`} />
     </noscript>
-    <style>
-      body {
+    <style is:inline>
+      body.lang-redirect-page {
         font-family: system-ui, -apple-system, sans-serif;
         display: flex;
         min-height: 100vh;
@@ -66,35 +66,35 @@ const baseUrl = import.meta.env.BASE_URL
         color: #1f2937;
       }
       @media (prefers-color-scheme: dark) {
-        body {
+        body.lang-redirect-page {
           background: #16171d;
           color: #e5e7eb;
         }
-        a {
+        body.lang-redirect-page a {
           color: #93c5fd;
         }
       }
-      main {
+      body.lang-redirect-page main {
         text-align: center;
         padding: 2rem;
       }
-      .links {
+      body.lang-redirect-page .links {
         margin-top: 1rem;
         display: flex;
         gap: 1.5rem;
         justify-content: center;
       }
-      a {
+      body.lang-redirect-page a {
         color: #2563eb;
         text-decoration: none;
         font-weight: 500;
       }
-      a:hover {
+      body.lang-redirect-page a:hover {
         text-decoration: underline;
       }
     </style>
   </head>
-  <body>
+  <body class="lang-redirect-page">
     <main>
       <p>Redirecting… / 正在跳转…</p>
       <div class="links">

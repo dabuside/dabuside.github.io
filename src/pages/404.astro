@@ -50,8 +50,8 @@ const baseUrl = import.meta.env.BASE_URL
         }
       })()
     </script>
-    <style>
-      body {
+    <style is:inline>
+      body.not-found-page {
         font-family: system-ui, -apple-system, sans-serif;
         display: flex;
         min-height: 100vh;
@@ -62,39 +62,39 @@ const baseUrl = import.meta.env.BASE_URL
         color: #1f2937;
       }
       @media (prefers-color-scheme: dark) {
-        body {
+        body.not-found-page {
           background: #16171d;
           color: #e5e7eb;
         }
-        a {
+        body.not-found-page a {
           color: #93c5fd;
         }
       }
-      main {
+      body.not-found-page main {
         text-align: center;
         padding: 2rem;
       }
-      h1 {
+      body.not-found-page h1 {
         font-size: 3rem;
         margin: 0 0 0.5rem;
       }
-      .links {
+      body.not-found-page .links {
         margin-top: 1.5rem;
         display: flex;
         gap: 1.5rem;
         justify-content: center;
       }
-      a {
+      body.not-found-page a {
         color: #2563eb;
         text-decoration: none;
         font-weight: 500;
       }
-      a:hover {
+      body.not-found-page a:hover {
         text-decoration: underline;
       }
     </style>
   </head>
-  <body>
+  <body class="not-found-page">
     <main>
       <h1>404</h1>
       <p>Page not found / 页面不存在</p>

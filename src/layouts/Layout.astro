@@ -127,7 +127,7 @@ const rssHref = Astro.site ? new URL(rssPath, Astro.site).toString() : rssPath
 	<body class=" min-h-screen transition " class:list={[{"is-home": isHomePage, "enable-banner": enableBanner}]}>
 		<ConfigCarrier></ConfigCarrier>
 		<GlobalStyles>
-		<div id="banner-wrapper" class="absolute w-full transition-all duration-700">
+		<div id="banner-wrapper" class="absolute left-0 w-full transition-all duration-700">
 			<ImageWrapper id="boxtest" alt={i18n(I18nKey.bannerAlt, lang)} class:list={["object-cover h-full", {"hidden": !siteConfig.banner.enable}]}
 					  src={siteConfig.banner.src} position={siteConfig.banner.position}
 			>
